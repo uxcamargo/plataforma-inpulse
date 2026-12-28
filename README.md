@@ -2,6 +2,8 @@
 
 Protótipo navegável de uma plataforma em que startups publicam tarefas pequenas de marketing, design e desenvolvimento, e universitários se candidatam. É um case de portfólio, com pessoas, empresas e valores fictícios.
 
+**Abrir o protótipo:** https://uxcamargo.github.io/plataforma-inpulse/
+
 ## A ideia
 
 Startups pequenas deixam tarefas paradas, e universitários não conseguem o primeiro trabalho pago. A hipótese é que os dois lados travam no mesmo ponto: definir a tarefa e o preço. Por isso, toda tarefa mostra entrega, horas, prazo, valor, revisões e uso no portfólio antes da candidatura.

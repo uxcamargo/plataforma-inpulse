@@ -7,7 +7,7 @@ web
 
 ## Stack
 
-React, TypeScript e Vite, com dados no `localStorage`. Site estático, a publicar no GitHub Pages só após aprovação do autor.
+React, TypeScript e Vite, com dados no `localStorage`. Site estático, publicado no GitHub Pages a cada envio para a `main`.
 
 ## Delivery Target
 
