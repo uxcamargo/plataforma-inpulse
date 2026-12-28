@@ -340,6 +340,8 @@ main .contato { margin-top: 0; padding: var(--e5); background: var(--branco); bo
 .rodape .largura { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--e3) var(--e5); }
 
 @media (max-width: 62rem) {
+  .abertura .acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.4rem), 1fr)); }
+  .abertura .botao { padding-inline: 1rem; }
   .duas-colunas { grid-template-columns: minmax(0, 1fr); gap: var(--e6); }
   .lateral { position: static; }
   .so-pequena { display: block !important; }
@@ -390,7 +392,10 @@ main .contato { margin-top: 0; padding: var(--e5); background: var(--branco); bo
   .segmentos label:nth-child(n + 3) { border-top: 1px solid var(--fio); }
   .ficha-campos { grid-template-columns: 1fr; }
   .candidato, .candidaturas > li { grid-template-columns: 1fr; }
-  .acao-tarefa .botao, .acoes .botao { flex: 1 1 auto; }
+  .acao-tarefa .botao { flex: 1 1 auto; }
+  /* Botões do mesmo grupo têm sempre a mesma largura: lado a lado se couberem, senão empilhados. */
+  .acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+  .acoes > .texto { justify-self: start; }
   .metades > div { padding: var(--e4); }
   .metades strong { font-size: 1.272rem; }
   .metades > div > span { font-size: .9rem; }
