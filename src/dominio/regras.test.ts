@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TIPOS, reconhecerTipo, sugerir } from './catalogo';
+import { TIPOS, reconhecerTipo, sugerir, tipoPorId, trocarTipo } from './catalogo';
 import { estadoInicial } from './exemplo';
 import * as r from './regras';
 import { DIA, HORA, emailInstitucional, nomeCurto, pareceCitarInstituicao } from './texto';
@@ -79,9 +79,9 @@ describe('criação guiada', () => {
     ['Muita gente larga o cadastro no meio', 'telas'],
   ])('reconhece "%s"', (texto, id) => expect(reconhecerTipo(texto)?.id).toBe(id));
   it('devolve nulo quando não reconhece', () => expect(reconhecerTipo('Queria algo bacana')).toBeNull());
-  it('toda sugestão chega completa, exceto a confirmação de isolamento', () => {
+  it('com a permissão de portfólio escolhida, só falta a confirmação de isolamento', () => {
     for (const t of TIPOS) {
-      const erros = Object.keys(r.validarTarefa(sugerir(t, 'Um problema descrito com detalhe suficiente')));
+      const erros = Object.keys(r.validarTarefa({ ...sugerir(t, 'Um problema descrito com detalhe suficiente'), portfolio: 'publica' }));
       expect(erros).toEqual(t.area === 'dev' ? ['semAcesso'] : []);
     }
   });
@@ -108,4 +108,26 @@ it('os dados de exemplo são coerentes', () => {
   for (const k of s.combinados) expect(c(s, k.candidaturaId)).toMatchObject({ tarefaId: k.tarefaId, status: 'escolhida' });
   for (const x of s.candidaturas) expect(r.acharEstudante(s, x.estudanteId).projetos.some((p) => p.id === x.projetoId)).toBe(true);
   expect(r.filtrar(s, 'todas', 5).every((t) => r.horasPorSemana(t) <= 5)).toBe(true);
+});
+
+describe('prevenção de erros', () => {
+  const ok = { ...sugerir(TIPOS[0], 'Um problema descrito com detalhe suficiente'), portfolio: 'publica' as const };
+  it('exige escolher a permissão de portfólio', () => {
+    expect(r.validarTarefa(ok)).toEqual({});
+    expect(r.validarTarefa({ ...ok, portfolio: undefined }).portfolio).toBeTruthy();
+  });
+  it.each([0, 20001, 99.5, 1234567])('recusa o valor %s', (valor) => expect(r.validarTarefa({ ...ok, valor }).valor).toBeTruthy());
+  it('recusa mais de 8 horas por dia de prazo', () => {
+    expect(r.validarTarefa({ ...ok, horas: 40, prazoDias: 1 }).prazoDias).toContain('5 dias');
+    expect(r.validarTarefa({ ...ok, horas: 40, prazoDias: 5 }).prazoDias).toBeUndefined();
+  });
+  it('trocar o tipo mantém só o que foi editado', () => {
+    const novo = trocarTipo({ ...ok, titulo: 'Meu título', valor: 999 }, tipoPorId('telas'));
+    expect(novo).toMatchObject({ titulo: 'Meu título', valor: 999, area: 'design', horas: tipoPorId('telas').horas, portfolio: 'publica' });
+  });
+  it('não exclui projeto já enviado em candidatura', () => {
+    const s = base();
+    const usado = s.candidaturas[0];
+    expect(() => r.excluirProjeto(s, usado.estudanteId, usado.projetoId)).toThrow();
+  });
 });

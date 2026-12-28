@@ -27,6 +27,7 @@ export function Sobre() {
           <li><strong>Toda candidatura tem data de resposta.</strong> A startup tem 7 dias para escolher, e a pessoa escolhida tem 48 horas para confirmar. Se o prazo acabar, a tarefa encerra e avisa todos.</li>
           <li><strong>Critério de pronto dentro da entrega.</strong> Sem ele, uma “revisão” pode significar qualquer coisa.</li>
           <li><strong>Sem contagem de vagas para o estudante.</strong> Mostrar quantas faltam criaria pressa. O card mostra quando a tarefa foi publicada e até quando haverá resposta.</li>
+          <li><strong>Permissão de portfólio por extenso.</strong> A tarefa dizia só “Pode publicar”, e não ficava claro o quê nem onde. Agora ela diz se o trabalho pode ir para o portfólio e se a empresa pode ser citada. A startup precisa escolher: não há resposta pronta.</li>
           <li><strong>Sem selo para startups.</strong> O estudante comprova a matrícula, mas a empresa só declara seus dados. Um selo diria que alguém verificou.</li>
         </ul></section>
       <section aria-labelledby="s-inspecao"><h2 id="s-inspecao">Inspeção com personas sintéticas</h2>

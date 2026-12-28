@@ -16,19 +16,19 @@ colors:
 typography:
   display:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
-    fontSize: "3.5rem"
+    fontSize: "3.33rem"
     fontWeight: 800
     lineHeight: 1
     letterSpacing: "-0.035em"
   headline:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
-    fontSize: "2.25rem"
+    fontSize: "2.058rem"
     fontWeight: 750
     lineHeight: 1.15
     letterSpacing: "-0.025em"
   title:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
-    fontSize: "1.4rem"
+    fontSize: "1.618rem"
     fontWeight: 750
     lineHeight: 1.15
     letterSpacing: "-0.012em"
@@ -36,26 +36,26 @@ typography:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.55
+    lineHeight: 1.618
   label:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 650
   numero-cartaz:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
-    fontSize: "clamp(3.5rem, 8.6vw, 6rem)"
+    fontSize: "clamp(3.33rem, 8.6vw, 5.39rem)"
     fontWeight: 800
     lineHeight: 0.95
     letterSpacing: "-0.035em"
   numero-ficha:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
-    fontSize: "3.35rem"
+    fontSize: "3.33rem"
     fontWeight: 800
     lineHeight: 1.05
     letterSpacing: "-0.035em"
   numero-linha:
     fontFamily: "'Archivo Variable', system-ui, sans-serif"
-    fontSize: "2.15rem"
+    fontSize: "2.058rem"
     fontWeight: 800
     lineHeight: 1.05
     letterSpacing: "-0.035em"
@@ -124,7 +124,7 @@ components:
 
 **Creative North Star: "A Ficha de Trabalho"**
 
-O In Pulse parece uma ficha de trabalho bem escrita. O fundo é claro, a tipografia é forte e os números são grandes. Valor, horas e prazo formam o elemento que identifica a marca.
+A In Pulse parece uma ficha de trabalho bem escrita. O fundo é claro, a tipografia é forte e os números são grandes. Valor, horas e prazo formam o elemento que identifica a marca.
 
 As tarefas ficam em linhas brancas separadas por fios, não em cartões soltos. Um só amarelo vivo marca os números, a ação principal e a confirmação. O movimento só mostra mudança de estado.
 
@@ -169,26 +169,35 @@ Petróleo e branco sustentam a leitura, e o amarelo chama a atenção.
 **Character:** Uma só família faz tudo. Títulos e números ficam mais largos e pesados; o texto corrido fica na largura normal.
 
 ### Hierarchy
-- **Display** (800, 3.5rem, 1; largura 116%): título da página inicial. Cai para 2.4rem no celular.
-- **Headline** (750, 2.25rem, 1.15; largura 112%): título das demais páginas. Cai para 1.85rem no celular.
-- **Title** (750, 1.4rem, 1.15; largura 106%): títulos de seção. O título na linha de tarefa usa 1.3rem e largura 104%.
-- **Body** (400, 1rem, 1.55): texto corrido, com até 68ch. Textos de leitura usam 1.0625rem.
+A escala parte de 1rem e cresce por √φ (1,272). Dois passos equivalem à proporção áurea (1,618). Texto corrido, apoio e campos não seguem a escala: ficam no tamanho de leitura.
+
+- **Display** (800, 3.33rem, 1; largura 116%): título da página inicial. Cai para 2.618rem no celular.
+- **Headline** (750, 2.058rem, 1.15; largura 112%): título das demais páginas. Cai para 1.85rem no celular.
+- **Title** (750, 1.618rem, 1.15; largura 106%): títulos de seção. Cai para 1.35rem no celular. O título na linha de tarefa usa 1.272rem e largura 104%.
+- **Body** (400, 1rem, 1.618): texto corrido, com até 64ch.
 - **Label** (650, 1rem): rótulos de campos e grupos, em caixa normal.
-- **Apoio** (400, 0.875rem a 0.95rem): rótulos dos números, dicas, notas e sinais.
-- **Números** (800, largura 112% a 118%): escalas `numero-linha`, `numero-ficha` e `numero-cartaz`. A unidade é menor e tem peso 650.
+- **Apoio** (400, 0.9rem): rótulos dos números, dicas, notas e sinais.
+- **Números** (800, largura 112% a 118%): escalas `numero-linha`, `numero-ficha` e `numero-cartaz`. Valores com 5 algarismos descem um passo para caber na coluna. A unidade é menor e tem peso 650.
 
 ### Named Rules
 **The Número Largo Rule.** Os três números usam peso 800, largura de 112% ou mais e algarismos tabulares. A unidade nunca disputa com o número.
 
 ## Layout
 
-O conteúdo tem até 70rem, com margem lateral total de 2.5rem, ou 2rem no celular. Formulários e perfis usam 42rem. O combinado usa 56rem.
+O conteúdo tem até 70rem, com margem lateral total de 2.5rem, ou 2rem no celular. Formulários e perfis usam 43.26rem, que é 70rem dividido por φ. O combinado usa 56rem.
 
 O espaço segue a escala `e1` a `e8`. Seções se separam por `e7`, ou `e6` no celular. Campos se separam por `e5`.
 
-Detalhe e criação de tarefa têm uma coluna flexível e uma lateral fixa ao rolar, de 20rem. Até 62rem, viram uma coluna.
+As divisões seguem a proporção áurea:
+- Abertura, detalhe, criação de tarefa e lista de candidaturas: 1.618 e 1. A lateral fica fixa ao rolar e tem no mínimo 20rem.
+- Candidato: 1 e 2.618.
+- Números: 1.618, 1 e 1.272.
 
-Os números usam três colunas, na proporção 1.5, 1 e 1.15. Abaixo de 48rem:
+A proporção não se aplica a botões, campos, escala de espaço nem às duas metades iguais do combinado.
+
+Até 62rem, as colunas do detalhe e da criação viram uma coluna.
+
+Abaixo de 48rem:
 - Na ficha e no cartaz, o valor ocupa a primeira linha; horas e prazo dividem a segunda.
 - Na lista, os três seguem lado a lado e sobem para antes do título.
 - O menu abre por botão, e os campos da ficha empilham.
@@ -255,6 +264,12 @@ Valor, horas e prazo, nesta ordem e sempre com rótulo e unidade. Há três tama
 Tem duas metades, uma para cada lado. Cada confirmação preenche a sua em amarelo, em 300ms, da borda para o centro. Com as duas prontas, o fio central some e o contato abre logo abaixo.
 
 O movimento usa `cubic-bezier(.23, 1, .32, 1)`, com 130ms para resposta e 220ms para estado. Com movimento reduzido, as animações saem e a mudança é imediata.
+
+### Confirmação no lugar
+Ações sem volta pedem confirmação ali mesmo, sem janela: moldura de tinta, a consequência em uma frase e dois botões. Vale para escolher, retirar, encerrar, excluir e descartar. O foco vai para a pergunta, Esc cancela e o foco volta ao botão.
+
+### Uso no portfólio
+A permissão aparece sempre com a palavra “portfólio”. No detalhe, na criação e no combinado, uma frase explica o que pode ser mostrado, quando e se a empresa pode ser citada. A startup escolhe sem resposta pronta.
 
 ### Recados
 Ícone, texto e borda de 1px. O tom informativo é branco, o de alerta é amarelo-claro e o de erro é vermelho-claro.

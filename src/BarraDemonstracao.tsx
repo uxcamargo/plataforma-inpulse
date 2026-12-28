@@ -35,13 +35,14 @@ export function BarraDemonstracao() {
     <aside className="demo" aria-label="Controles da demonstração" onKeyDown={(e) => { if (e.key === 'Escape' && aberta) { setAberta(false); botao.current?.focus(); } }}>
       <div className="largura demo-linha">
         <label htmlFor="demo-papel"><span className="demo-nome">Demonstração:</span> ver como</label>
+        <Link to="/sobre" className="demo-sobre-pequena">Sobre o case</Link>
         <select id="demo-papel" value={s.sessao ? `${s.sessao.papel}:${s.sessao.id}` : ''} onChange={(e) => trocar(e.target.value)}>
           <option value="">Visitante</option>
           <optgroup label="Estudantes">{opcoes(s.estudantes, 'estudante', (x: { nome: string; sobrenome: string }) => `${x.nome} ${x.sobrenome}`)}</optgroup>
           <optgroup label="Startups">{opcoes(s.startups, 'startup', (x: { nome: string; responsavel: string }) => `${x.responsavel.split(' ')[0]}, ${x.nome}`)}</optgroup>
         </select>
         <button ref={botao} type="button" aria-expanded={aberta} aria-controls="demo-painel" onClick={() => setAberta(!aberta)}>Simular <ChevronDown aria-hidden size={16} /></button>
-        <Link to="/sobre">Sobre o case</Link>
+        <Link to="/sobre" className="demo-sobre">Sobre o case</Link>
       </div>
       <div id="demo-painel" className="demo-painel" hidden={!aberta}>
         <div className="largura">

@@ -47,8 +47,10 @@ export function Inicio() {
         <dl>
           <div><dt>Toda candidatura tem resposta</dt><dd>Cada tarefa mostra a data limite. Se ninguém for escolhido, você também fica sabendo.</dd></div>
           <div><dt>A instituição de ensino não aparece</dt><dd>A startup vê o que você sabe e o que já fez. O comprovante de matrícula fica em área privada.</dd></div>
+          <div><dt>O portfólio é combinado antes</dt><dd>Cada tarefa diz se o estudante pode mostrar o trabalho no portfólio e se pode citar a empresa.</dd></div>
+          <div><dt>As revisões têm limite</dt><dd>O número de rodadas de ajuste faz parte da tarefa e já está no valor.</dd></div>
           <div><dt>O contato abre com duas confirmações</dt><dd>Estudante e startup confirmam o mesmo resumo, com entrega, prazo, valor e revisões.</dd></div>
-          <div><dt>O pagamento é direto entre as partes</dt><dd>A forma de pagar aparece na tarefa. O In Pulse não recebe, não repassa e não garante valores.</dd></div>
+          <div><dt>O pagamento é direto entre as partes</dt><dd>A forma de pagar aparece na tarefa. A In Pulse não recebe, não repassa e não garante valores.</dd></div>
         </dl>
       </section>
     </div>

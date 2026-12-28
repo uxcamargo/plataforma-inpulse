@@ -1,12 +1,12 @@
 import { Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { STATUS, TIPOS_PROJETO } from '../dominio/catalogo';
-import { acharStartup, acharTarefa, ativa, candidatar, enviarComprovante, impedimento, limiteConfirmacao, respostaAte, retirar, salvarProjeto } from '../dominio/regras';
+import { acharStartup, acharTarefa, ativa, candidatar, enviarComprovante, excluirProjeto, impedimento, limiteConfirmacao, projetoEmUso, respostaAte, retirar, salvarProjeto } from '../dominio/regras';
 import { data, dataHora, linkValido, nomeCurto, pareceCitarInstituicao } from '../dominio/texto';
 import type { Estudante, Projeto, TipoProjeto } from '../dominio/tipos';
 import { useLoja, useSessao } from '../loja';
-import { Campo, LinkExterno, NaoEncontrado, Numeros, Opcoes, PrecisaEntrar, Recado, ResumoErros, Selo, Titulo, Vazio } from '../ui';
+import { Campo, ConfirmarAcao, FichaEntrega, LinkExterno, NaoEncontrado, Opcoes, PrecisaEntrar, Recado, ResumoErros, Selo, Titulo, Vazio, useErros } from '../ui';
 import { FormEstudante } from './Entrar';
 
 export function VerProjeto({ p, nivel: H = 'h3' }: { p: Projeto; nivel?: 'h3' | 'h4' }) {
@@ -27,23 +27,25 @@ function FormProjeto({ e, projeto, fechar }: { e: Estudante; projeto?: Projeto; 
   const { agir } = useLoja();
   const [p, setP] = useState<Omit<Projeto, 'id'> & { id?: string }>(projeto ?? { titulo: '', tipo: 'academico', contexto: '', papel: '', link: '' });
   const [revisei, setRevisei] = useState(false);
-  const [erros, setErros] = useState<Record<string, string>>({});
+  const inicial = useRef(JSON.stringify(p));
   const tudo = `${p.titulo}\n${p.contexto}\n${p.papel}\n${p.link ?? ''}`;
+  const link = p.link?.trim();
+  const { erros, vez, tentar } = useErros(() => {
+    const x: Record<string, string> = {};
+    if (p.titulo.trim().length < 3) x['p-titulo'] = 'Dê um nome ao projeto.';
+    if (p.contexto.trim().length < 15) x['p-contexto'] = 'Conte para que o projeto foi feito.';
+    if (p.papel.trim().length < 10) x['p-papel'] = 'Conte o que você fez no projeto.';
+    if (link && !linkValido(link)) x['p-link'] = 'Use o endereço completo, começando com https://.';
+    if (!revisei) x['p-revisei'] = 'Confirme que o projeto não mostra sua instituição.';
+    return x;
+  });
   return (
     <form noValidate className="painel" onSubmit={(ev) => {
       ev.preventDefault();
-      const x: Record<string, string> = {};
-      const link = p.link?.trim();
-      if (p.titulo.trim().length < 3) x['p-titulo'] = 'Dê um nome ao projeto.';
-      if (p.contexto.trim().length < 15) x['p-contexto'] = 'Conte para que o projeto foi feito.';
-      if (p.papel.trim().length < 10) x['p-papel'] = 'Conte o que você fez no projeto.';
-      if (link && !linkValido(link)) x['p-link'] = 'Use o endereço completo, começando com https://.';
-      if (!revisei) x['p-revisei'] = 'Confirme que o projeto não mostra sua instituição.';
-      setErros(x);
-      if (!Object.keys(x).length && agir((s) => salvarProjeto(s, e.id, { ...p, link: link || undefined }), 'Projeto salvo.')) fechar();
+      if (tentar() && agir((s) => salvarProjeto(s, e.id, { ...p, link: link || undefined }), 'Projeto salvo.')) fechar();
     }}>
       <h3>{projeto ? 'Editar projeto' : 'Novo projeto'}</h3>
-      <ResumoErros erros={Object.entries(erros)} />
+      <ResumoErros erros={erros} vez={vez} />
       <Campo id="p-titulo" rotulo="Nome do projeto" erro={erros['p-titulo']}>{(a) => <input {...a} autoFocus value={p.titulo} onChange={(v) => setP({ ...p, titulo: v.target.value })} />}</Campo>
       <Opcoes legenda="Tipo de projeto" nome="p-tipo" dica="Projeto acadêmico, pessoal ou fictício vale tanto quanto um trabalho real. A startup vê o tipo." opcoes={Object.entries(TIPOS_PROJETO) as [TipoProjeto, string][]} valor={p.tipo} mudar={(tipo) => setP({ ...p, tipo })} />
       <Campo id="p-contexto" rotulo="Contexto" dica="Que problema o projeto resolvia e para quem?" erro={erros['p-contexto']}>{(a) => <textarea {...a} rows={3} value={p.contexto} onChange={(v) => setP({ ...p, contexto: v.target.value })} />}</Campo>
@@ -52,26 +54,27 @@ function FormProjeto({ e, projeto, fechar }: { e: Estudante; projeto?: Projeto; 
       <AvisoInstituicao texto={tudo} />
       <label className="caixa"><input id="p-revisei" type="checkbox" checked={revisei} aria-invalid={erros['p-revisei'] ? true : undefined} onChange={(v) => setRevisei(v.target.checked)} /><span>Revisei o texto e o link. Não há nome, logo ou endereço da minha instituição.</span></label>
       {erros['p-revisei'] && <p className="erro">{erros['p-revisei']}</p>}
-      <p className="acoes"><button className="botao">Salvar projeto</button><button type="button" className="botao secundario" onClick={fechar}>Cancelar</button></p>
+      <p className="acoes"><button className="botao">Salvar projeto</button></p>
+      <ConfirmarAcao rotulo="Cancelar" classe="botao secundario" direto={JSON.stringify(p) === inicial.current} pergunta="Descartar o que você escreveu neste projeto?" confirmar="Descartar" voltar="Continuar editando" agir={fechar} />
     </form>
   );
 }
 
 function SituacaoMatricula({ e }: { e: Estudante }) {
   const m = e.matricula;
-  if (m.status === 'verificada') return <p><Selo /> <span className="nota">Vale até {data(m.validade!)}</span></p>;
+  if (m.status === 'verificada') return <p className="selo-validade"><Selo /> <span className="nota">Vale até {data(m.validade!)}</span></p>;
   return <p>{m.status === 'em_analise' ? 'Matrícula em análise.' : m.status === 'recusada' ? 'Comprovante recusado.' : 'Você só precisa comprovar a matrícula antes da primeira candidatura.'} <Link to="/matricula">{m.status === 'em_analise' ? 'Acompanhar' : m.status === 'recusada' ? 'Ver motivo' : 'Comprovar agora'}</Link></p>;
 }
 
 export function PerfilEstudante() {
-  const { agir } = useLoja();
+  const { estado, agir } = useLoja();
   const { estudante: e } = useSessao();
   const [busca] = useSearchParams();
   const [editando, setEditando] = useState<string | null>(null);
   const [novo, setNovo] = useState('');
   if (!e) return <PrecisaEntrar papel="estudante" />;
   const voltar = busca.get('voltar');
-  const conhecimentos = (lista: string[]) => agir((s) => ({ ...s, estudantes: s.estudantes.map((x) => (x.id === e.id ? { ...x, conhecimentos: lista } : x)) }));
+  const conhecimentos = (lista: string[], aviso: string) => agir((s) => ({ ...s, estudantes: s.estudantes.map((x) => (x.id === e.id ? { ...x, conhecimentos: lista } : x)) }), aviso);
   return (
     <div className="estreito">
       <Titulo aba="Perfil" apoio={<>A startup vê você como <strong>{nomeCurto(e)}</strong>, com seus conhecimentos e projetos. Nome completo e contato só aparecem após as duas confirmações.</>}>Seu perfil</Titulo>
@@ -80,8 +83,8 @@ export function PerfilEstudante() {
 
       <section aria-labelledby="conhecimentos"><h2 id="conhecimentos">Conhecimentos</h2>
         {e.conhecimentos.length > 0 && <ul className="etiquetas">{e.conhecimentos.map((c) => (
-          <li key={c}>{c}<button type="button" aria-label={`Remover ${c}`} onClick={() => conhecimentos(e.conhecimentos.filter((x) => x !== c))}><X aria-hidden size={15} /></button></li>))}</ul>}
-        <form className="junto" onSubmit={(ev) => { ev.preventDefault(); const c = novo.trim(); if (c && !e.conhecimentos.some((x) => x.toLowerCase() === c.toLowerCase())) conhecimentos([...e.conhecimentos, c]); setNovo(''); }}>
+          <li key={c}>{c}<button type="button" aria-label={`Remover ${c}`} onClick={() => conhecimentos(e.conhecimentos.filter((x) => x !== c), `${c} saiu do seu perfil.`)}><X aria-hidden size={15} /></button></li>))}</ul>}
+        <form className="junto" onSubmit={(ev) => { ev.preventDefault(); const c = novo.trim(); if (c && !e.conhecimentos.some((x) => x.toLowerCase() === c.toLowerCase())) conhecimentos([...e.conhecimentos, c], `${c} entrou no seu perfil.`); setNovo(''); }}>
           <Campo id="conhecimento" rotulo="Adicionar conhecimento" dica="Uma ferramenta ou habilidade por vez.">{(p) => <input {...p} maxLength={40} value={novo} onChange={(v) => setNovo(v.target.value)} />}</Campo>
           <button className="botao secundario">Adicionar</button>
         </form>
@@ -90,7 +93,9 @@ export function PerfilEstudante() {
       <section aria-labelledby="projetos"><h2 id="projetos">Projetos</h2>
         {e.projetos.length === 0 && editando !== 'novo' && <p>Inclua pelo menos um projeto para se candidatar. Pode ser da faculdade, pessoal ou inventado.</p>}
         {e.projetos.map((p) => editando === p.id ? <FormProjeto key={p.id} e={e} projeto={p} fechar={() => setEditando(null)} />
-          : <div key={p.id} className="painel"><VerProjeto p={p} /><button type="button" className="texto" onClick={() => setEditando(p.id)}>Editar {p.titulo}</button></div>)}
+          : <div key={p.id} className="painel"><VerProjeto p={p} />{projetoEmUso(estado, p.id) ? <p className="nota">Este projeto faz parte de uma candidatura e não pode ser excluído.</p>
+              : <ConfirmarAcao rotulo={`Excluir ${p.titulo}`} pergunta={`Excluir “${p.titulo}”? Não é possível desfazer.`} confirmar="Excluir projeto" agir={() => agir((s) => excluirProjeto(s, e.id, p.id), 'Projeto excluído.')} />}
+            <button type="button" className="texto" onClick={() => setEditando(p.id)}>Editar {p.titulo}</button></div>)}
         {editando === 'novo' ? <FormProjeto e={e} fechar={() => setEditando(null)} />
           : <button type="button" className="botao secundario" onClick={() => setEditando('novo')}><Plus aria-hidden size={18} />Incluir projeto</button>}
       </section>
@@ -131,13 +136,29 @@ export function Matricula() {
   );
 }
 
+/** O rascunho sobrevive a sair da página para reler a tarefa ou mexer no perfil. */
+const lerRascunho = (chave: string) => { try { return JSON.parse(sessionStorage.getItem(chave) ?? '{}') as { projeto?: string; mensagem?: string }; } catch { return {}; } };
+
 export function Candidatar() {
   const { id } = useParams();
+  const { estudante } = useSessao();
+  return <FormCandidatura key={`${id}:${estudante?.id}`} id={id} />;
+}
+
+function FormCandidatura({ id }: { id?: string }) {
   const { estado, agir } = useLoja();
   const { estudante: e } = useSessao();
-  const [projeto, setProjeto] = useState('');
-  const [mensagem, setMensagem] = useState('');
-  const [erros, setErros] = useState<Record<string, string>>({});
+  const chave = `in-pulse-candidatura:${id}:${e?.id}`;
+  const [projeto, setProjeto] = useState(() => { const p = lerRascunho(chave).projeto; return e?.projetos.some((x) => x.id === p) ? p! : ''; });
+  const [mensagem, setMensagem] = useState(() => lerRascunho(chave).mensagem ?? '');
+  useEffect(() => { try { if (projeto || mensagem) sessionStorage.setItem(chave, JSON.stringify({ projeto, mensagem })); } catch { /* segue sem rascunho */ } }, [chave, projeto, mensagem]);
+  const { erros, vez, tentar } = useErros(() => {
+    const x: Record<string, string> = {};
+    if (!projeto) x.projeto = 'Escolha um projeto.';
+    if (mensagem.trim().length < 20) x.mensagem = 'Escreva pelo menos 20 letras sobre como você faria a tarefa.';
+    else if (pareceCitarInstituicao(mensagem)) x.mensagem = 'Remova o nome da instituição de ensino da mensagem.';
+    return x;
+  });
   const [enviada, setEnviada] = useState(false);
   const t = acharTarefa(estado, id);
   if (!t) return <NaoEncontrado oque="Tarefa não encontrada" />;
@@ -156,18 +177,13 @@ export function Candidatar() {
   return (
     <div className="estreito">
       <Titulo aba="Candidatura" apoio={<Link to={`/tarefas/${t.id}`}>{t.titulo}</Link>}>Candidatar-se</Titulo>
-      <Numeros t={t} tamanho="ficha" />
+      <FichaEntrega t={t} />
       {bloqueio ?? (
         <form noValidate onSubmit={(ev) => {
           ev.preventDefault();
-          const x: Record<string, string> = {};
-          if (!projeto) x.projeto = 'Escolha um projeto.';
-          if (mensagem.trim().length < 20) x.mensagem = 'Escreva pelo menos 20 letras sobre como você faria a tarefa.';
-          else if (pareceCitarInstituicao(mensagem)) x.mensagem = 'Remova o nome da instituição de ensino da mensagem.';
-          setErros(x);
-          if (!Object.keys(x).length && agir((s) => candidatar(s, t.id, e.id, projeto, mensagem), 'Candidatura enviada.')) { setEnviada(true); window.scrollTo(0, 0); }
+          if (tentar() && agir((s) => candidatar(s, t.id, e.id, projeto, mensagem), 'Candidatura enviada.')) { sessionStorage.removeItem(chave); setEnviada(true); window.scrollTo(0, 0); }
         }}>
-          <ResumoErros erros={Object.entries(erros)} />
+          <ResumoErros erros={erros} vez={vez} />
           <Opcoes legenda="Projeto que mostra que você consegue" nome="projeto" valor={projeto} mudar={setProjeto} erro={erros.projeto} opcoes={e.projetos.map((p) => [p.id, <><strong>{p.titulo}</strong><small>{TIPOS_PROJETO[p.tipo]}</small></>])} />
           <Campo id="mensagem" rotulo="Mensagem" dica={`Como você faria esta tarefa? ${mensagem.length} de 500 letras.`} erro={erros.mensagem}>{(p) => <textarea {...p} rows={5} maxLength={500} value={mensagem} onChange={(v) => setMensagem(v.target.value)} />}</Campo>
           <AvisoInstituicao texto={mensagem} />
@@ -191,13 +207,14 @@ export function MinhasCandidaturas() {
           const k = estado.combinados.find((x) => x.candidaturaId === c.id);
           return (
             <li key={c.id}>
-              <div><h2><Link to={`/tarefas/${t.id}`}>{t.titulo}</Link></h2><p className="linha-quem">{acharStartup(estado, t.startupId).nome} · enviada em {data(c.enviadaEm)}</p></div>
+              <div><h2><Link to={`/tarefas/${t.id}`}>{t.titulo}</Link></h2><p className="linha-quem">{acharStartup(estado, t.startupId).nome} · enviada em {data(c.enviadaEm)}</p>
+                <details><summary>Ver o que você enviou</summary><blockquote>{c.mensagem}</blockquote><VerProjeto p={e.projetos.find((p) => p.id === c.projetoId)!} /></details></div>
               <div className="situacao"><p className={`status status-${c.status}`}>{STATUS[c.status]}</p>
                 {ativa(c) && <p>Resposta até {data(respostaAte(t))}</p>}
                 {c.motivo && <p>{c.motivo}</p>}
                 {c.status === 'escolhida' && k && <p>{k.status === 'confirmado' ? 'Contato liberado.' : k.estudanteEm !== undefined ? 'Esperando a startup confirmar.' : `Confirme até ${dataHora(limiteConfirmacao(k))}.`}</p>}
                 {c.status === 'escolhida' && k && <Link className="botao" to={`/combinado/${k.id}`}>{k.status === 'pendente' && k.estudanteEm === undefined ? 'Revisar combinado' : 'Ver combinado'}</Link>}
-                {ativa(c) && <button type="button" className="texto" onClick={() => agir((s) => retirar(s, c.id), 'Candidatura retirada.')}>Retirar candidatura</button>}
+                {ativa(c) && <ConfirmarAcao rotulo="Retirar candidatura" pergunta="Retirar a candidatura? Você não poderá se candidatar de novo a esta tarefa." confirmar="Retirar candidatura" voltar="Manter" agir={() => agir((s) => retirar(s, c.id), 'Candidatura retirada.')} />}
               </div>
             </li>);
         })}</ul>)}

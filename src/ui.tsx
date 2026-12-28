@@ -1,7 +1,7 @@
 import { AlertTriangle, BadgeCheck, Info } from 'lucide-react';
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AREAS, USO_PORTFOLIO, descreverPagamento } from './dominio/catalogo';
+import { AREAS, EXPLICA_PORTFOLIO, USO_PORTFOLIO, descreverPagamento } from './dominio/catalogo';
 import { acharStartup, recebeCandidaturas, respostaAte } from './dominio/regras';
 import { data, haQuantoTempo, plural } from './dominio/texto';
 import type { CamposTarefa, Papel, Startup, Tarefa } from './dominio/tipos';
@@ -16,7 +16,7 @@ export function Titulo({ children, aba, apoio }: { children: ReactNode; aba: str
 export function Numeros({ t, tamanho = 'linha' }: { t: Pick<CamposTarefa, 'valor' | 'horas' | 'prazoDias'>; tamanho?: 'linha' | 'cartaz' | 'ficha' }) {
   const n = (v: number) => (Number.isFinite(v) && v !== null ? v.toLocaleString('pt-BR') : '–');
   return (
-    <dl className={`numeros numeros-${tamanho}`}>
+    <dl className={`numeros numeros-${tamanho}`} data-casas={t.valor >= 10000 ? 5 : t.valor >= 1000 ? 4 : undefined}>
       <div><dt>Valor</dt><dd><small>R$</small> {n(t.valor)}</dd></div>
       <div><dt>Horas</dt><dd>{n(t.horas)} <small>h</small></dd></div>
       <div><dt>Prazo</dt><dd>{n(t.prazoDias)} <small>{t.prazoDias === 1 ? 'dia' : 'dias'}</small></dd></div>
@@ -24,7 +24,8 @@ export function Numeros({ t, tamanho = 'linha' }: { t: Pick<CamposTarefa, 'valor
   );
 }
 
-export function UsoPortfolio({ uso }: { uso: Tarefa['portfolio'] }) {
+export function UsoPortfolio({ uso }: { uso?: Tarefa['portfolio'] }) {
+  if (!uso) return <span className="link-ficticio">Falta escolher</span>;
   return <span className={uso === 'nao_publica' ? 'destaque-aviso' : undefined}>{uso === 'nao_publica' && <AlertTriangle aria-hidden size={15} />}{USO_PORTFOLIO[uso]}</span>;
 }
 
@@ -54,6 +55,11 @@ export function LinhaTarefa({ t, nivel: H = 'h2' }: { t: Tarefa; nivel?: 'h2' | 
   );
 }
 
+const Entrega = ({ t }: { t: CamposTarefa }) => (<>
+  <div className="largo"><dt>Entrega</dt><dd>{t.entrega}</dd></div>
+  <div className="largo"><dt>Estará pronto quando</dt><dd><ul>{t.criterios.filter(Boolean).map((c, i) => <li key={i}>{c}</li>)}</ul></dd></div>
+</>);
+
 export function FichaCompleta({ t, acao }: { t: CamposTarefa; acao?: ReactNode }) {
   return (
     <div className="ficha">
@@ -62,11 +68,36 @@ export function FichaCompleta({ t, acao }: { t: CamposTarefa; acao?: ReactNode }
       <dl className="ficha-campos">
         <div><dt>Pagamento</dt><dd>{descreverPagamento(t.pagamento)}</dd></div>
         <div><dt>Revisões</dt><dd>{t.revisoes ? `${plural(t.revisoes, 'rodada incluída', 'rodadas incluídas')}` : 'Nenhuma'}</dd></div>
-        <div><dt>Portfólio</dt><dd><UsoPortfolio uso={t.portfolio} /></dd></div>
-        <div className="largo"><dt>Entrega</dt><dd>{t.entrega}</dd></div>
-        <div className="largo"><dt>Estará pronto quando</dt><dd><ul>{t.criterios.filter(Boolean).map((c, i) => <li key={i}>{c}</li>)}</ul></dd></div>
+        <div className="largo"><dt>Uso no portfólio</dt><dd><strong><UsoPortfolio uso={t.portfolio} /></strong>{t.portfolio && <p>{EXPLICA_PORTFOLIO[t.portfolio]}</p>}</dd></div>
+        <Entrega t={t} />
         {t.area === 'dev' && <div className="largo"><dt>Isolamento</dt><dd>Entrega em {t.isolamento === 'arquivo' ? 'arquivo' : 'repositório separado'}, sem senhas, dados de clientes ou acesso ao sistema no ar.</dd></div>}
       </dl>
+    </div>
+  );
+}
+
+/** Para a candidatura: os números e o que precisa ser entregue, sem sair do formulário. */
+export const FichaEntrega = ({ t }: { t: CamposTarefa }) => (
+  <div className="ficha"><Numeros t={t} tamanho="ficha" /><dl className="ficha-campos"><Entrega t={t} /></dl></div>
+);
+
+/** Pede confirmação no próprio lugar antes de uma ação sem volta. Com `direto`, age na hora. */
+export function ConfirmarAcao({ rotulo, classe = 'texto', pergunta, confirmar, voltar = 'Cancelar', perigo = true, direto, agir, children }: {
+  rotulo: ReactNode; classe?: string; pergunta: ReactNode; confirmar: string; voltar?: string; perigo?: boolean; direto?: boolean; agir: () => void; children?: ReactNode;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const texto = useRef<HTMLParagraphElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  const abriu = useRef(false);
+  useEffect(() => {
+    if (aberto) { abriu.current = true; texto.current?.focus(); } else if (abriu.current) botao.current?.focus();
+  }, [aberto]);
+  if (!aberto) return <div className="acoes"><button ref={botao} type="button" className={classe} onClick={() => (direto ? agir() : setAberto(true))}>{rotulo}</button>{children}</div>;
+  return (
+    <div className="confirmar" onKeyDown={(e) => { if (e.key === 'Escape') setAberto(false); }}>
+      <p ref={texto} tabIndex={-1}>{pergunta}</p>
+      <p className="acoes"><button type="button" className={perigo ? 'botao perigo' : 'botao'} onClick={() => { abriu.current = false; setAberto(false); agir(); }}>{confirmar}</button>
+        <button type="button" className="botao secundario" onClick={() => setAberto(false)}>{voltar}</button></p>
     </div>
   );
 }
@@ -77,7 +108,7 @@ export function QuemPublica({ x }: { x: Startup }) {
       <h2 id="quem">Quem publica</h2>
       <p><strong>{x.nome}</strong><br />{x.faz}</p>
       <p>Responsável: {x.responsavel}<br /><LinkExterno href={x.site} /></p>
-      <p className="nota">Dados informados pela startup. O In Pulse não verifica empresas.</p>
+      <p className="nota">Dados informados pela startup. A In Pulse não verifica empresas.</p>
     </section>
   );
 }
@@ -132,13 +163,28 @@ export function Opcoes<T extends string>({ legenda, nome, opcoes, valor, mudar, 
   );
 }
 
-export function ResumoErros({ erros }: { erros: [string, string][] }) {
-  if (!erros.length) return null;
+type Erros = Record<string, string>;
+
+/** Depois da primeira tentativa, os erros somem assim que cada campo é corrigido. */
+export function useErros(validar: () => Erros) {
+  const [vez, setVez] = useState(0);
+  return {
+    vez, erros: vez ? validar() : {},
+    tentar: () => { setVez((v) => v + 1); return Object.keys(validar()).length === 0; },
+    limpar: () => setVez(0),
+  };
+}
+
+export function ResumoErros({ erros, vez }: { erros: Erros; vez: number }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (vez) { caixa.current?.focus({ preventScroll: true }); caixa.current?.scrollIntoView({ block: 'center' }); } }, [vez]);
+  const lista = Object.entries(erros);
+  if (!lista.length) return null;
   return (
-    <div className="recado recado-erro" role="alert">
+    <div ref={caixa} tabIndex={-1} className="recado recado-erro" role="group" aria-label="Campos para corrigir">
       <AlertTriangle aria-hidden size={20} />
-      <div><strong>{erros.length === 1 ? 'Falta corrigir 1 campo' : `Falta corrigir ${erros.length} campos`}</strong>
-        <ul>{erros.map(([id, texto]) => <li key={id}><button type="button" className="texto" onClick={() => document.getElementById(id)?.focus()}>{texto}</button></li>)}</ul></div>
+      <div><strong>{lista.length === 1 ? 'Falta corrigir 1 campo' : `Falta corrigir ${lista.length} campos`}</strong>
+        <ul>{lista.map(([id, texto]) => <li key={id}><button type="button" className="texto" onClick={() => document.getElementById(id)?.focus()}>{texto}</button></li>)}</ul></div>
     </div>
   );
 }

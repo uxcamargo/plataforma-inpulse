@@ -26,11 +26,12 @@ export interface Estudante {
 export interface CamposTarefa {
   area: Area; tipoId: string; titulo: string; problema: string; entrega: string; criterios: string[];
   horas: number; prazoDias: number; valor: number; pagamento: Pagamento; revisoes: number;
-  portfolio: UsoPortfolio; isolamento?: 'arquivo' | 'repositorio'; semAcesso?: boolean; limite: number | null;
+  /** Sem valor até a startup escolher: é uma permissão, e o protótipo não a presume. */
+  portfolio?: UsoPortfolio; isolamento?: 'arquivo' | 'repositorio'; semAcesso?: boolean; limite: number | null;
 }
 
 export interface Tarefa extends CamposTarefa {
-  id: string; startupId: string; publicadaEm: number;
+  id: string; startupId: string; publicadaEm: number; portfolio: UsoPortfolio;
   status: 'aberta' | 'combinado' | 'fechada' | 'encerrada';
   motivoEncerramento?: 'sem_escolha' | 'startup';
 }

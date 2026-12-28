@@ -1,7 +1,9 @@
+import { ArrowLeft } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AREAS } from '../dominio/catalogo';
 import { acharStartup, acharTarefa, filtrar, horasPorSemana, impedimento, recebeCandidaturas, type Area2 } from '../dominio/regras';
 import { plural } from '../dominio/texto';
+import type { Tarefa } from '../dominio/tipos';
 import { useLoja, useSessao } from '../loja';
 import { FichaCompleta, LinhaTarefa, NaoEncontrado, QuemPublica, Recado, Sinais, Titulo, Vazio } from '../ui';
 
@@ -10,7 +12,10 @@ export function ListaTarefas() {
   const [busca, setBusca] = useSearchParams();
   const area = (busca.get('area') ?? 'todas') as Area2;
   const horas = Number(busca.get('horas')) || null;
+  const ordem = busca.get('ordem') ?? '';
   const tarefas = filtrar(estado, area, horas);
+  const aberta = (t: Tarefa) => Number(recebeCandidaturas(estado, t));
+  if (ordem) tarefas.sort((a, b) => aberta(b) - aberta(a) || (ordem === 'valor' ? b.valor - a.valor : a.horas - b.horas));
   const filtrado = area !== 'todas' || horas !== null;
   const mudar = (chave: string, valor: string) => setBusca((b) => { if (valor) b.set(chave, valor); else b.delete(chave); return b; }, { replace: true });
   return (
@@ -25,6 +30,10 @@ export function ListaTarefas() {
         <div className="campo"><label htmlFor="horas">Horas que você tem na semana</label>
           <select id="horas" value={horas ?? ''} onChange={(e) => mudar('horas', e.target.value)}>
             <option value="">Qualquer quantidade</option><option value="6">Até 6 horas</option><option value="8">Até 8 horas</option><option value="12">Até 12 horas</option>
+          </select></div>
+        <div className="campo"><label htmlFor="ordem">Ordenar por</label>
+          <select id="ordem" value={ordem} onChange={(e) => mudar('ordem', e.target.value)}>
+            <option value="">Mais recentes</option><option value="valor">Maior valor</option><option value="horas">Menos horas</option>
           </select></div>
       </div>
       <p className="contagem" role="status">{tarefas.length === 0 ? 'Nenhuma tarefa' : plural(tarefas.length, 'tarefa', 'tarefas')}</p>
@@ -43,21 +52,22 @@ export function DetalheTarefa() {
   const t = acharTarefa(estado, id);
   if (!t) return <NaoEncontrado oque="Tarefa não encontrada" />;
   const barrado = estudante && impedimento(estado, t, estudante);
-  const minha = estado.candidaturas.some((c) => c.tarefaId === t.id && c.estudanteId === estudante?.id);
+  const minha = estado.candidaturas.find((c) => c.tarefaId === t.id && c.estudanteId === estudante?.id);
   const destino = `/tarefas/${t.id}/candidatura`;
   const acao = (
         <>
           <p>Cerca de <strong>{plural(horasPorSemana(t), 'hora', 'horas')} por semana</strong>, até o fim do prazo.</p>
           {startup ? (startup.id === t.startupId ? <Link className="botao" to={`/startup/tarefas/${t.id}`}>Ver candidatos</Link> : <p className="nota">Para se candidatar, entre como estudante.</p>)
-            : minha ? <><p>Você já se candidatou.</p><Link className="botao secundario" to="/candidaturas">Ver candidatura</Link></>
+            : minha ? <><p>{minha.status === 'retirada' ? 'Você retirou sua candidatura a esta tarefa.' : 'Você já se candidatou.'}</p><Link className="botao secundario" to="/candidaturas">Ver candidatura</Link></>
               : barrado || !recebeCandidaturas(estado, t) ? <Recado tom="alerta">As candidaturas desta tarefa estão encerradas. <Link to="/tarefas">Ver outras tarefas</Link></Recado>
                 : <Link className="botao" to={estudante ? destino : `/entrar?papel=estudante&voltar=${encodeURIComponent(destino)}`}>Candidatar-se</Link>}
-          <p className="nota">O pagamento é feito direto pela startup. O In Pulse não garante valores.</p>
+          <p className="nota">O pagamento é feito direto pela startup. A In Pulse não garante valores.</p>
         </>
   );
   return (
     <div className="duas-colunas">
       <div>
+        <p className="voltar"><Link to={startup?.id === t.startupId ? `/startup/tarefas/${t.id}` : '/tarefas'}><ArrowLeft aria-hidden size={18} />{startup?.id === t.startupId ? 'Voltar para candidatos' : 'Todas as tarefas'}</Link></p>
         <Titulo aba={t.titulo} apoio={<>{acharStartup(estado, t.startupId).nome} · {AREAS[t.area]}</>}>{t.titulo}</Titulo>
         <Sinais t={t} />
         {/* Em telas pequenas, a candidatura vem logo após os números. */}

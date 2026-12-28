@@ -29,19 +29,17 @@ function Cabecalho() {
     <header className="cabecalho">
       <div className="largura">
         <Link to="/" className="marca" aria-label="In Pulse, página inicial"><span className="marca-sinal" aria-hidden><i /><i /></span>In Pulse</Link>
-        <div className="cabecalho-acoes">
-          {estado.sessao && (
-            <NavLink to="/avisos" className="sino" aria-label={novos ? `Avisos, ${novos} não lidos` : 'Avisos'}>
-              <Bell aria-hidden size={21} />{novos > 0 && <span aria-hidden>{novos}</span>}
-            </NavLink>
-          )}
-          <button type="button" className="menu-botao" aria-expanded={aberto} aria-controls="menu" onClick={() => setAberto(!aberto)}>
-            {aberto ? <X aria-hidden size={21} /> : <Menu aria-hidden size={21} />}Menu
-          </button>
-        </div>
+        <button type="button" className="menu-botao" aria-expanded={aberto} aria-controls="menu" onClick={() => setAberto(!aberto)}>
+          {aberto ? <X aria-hidden size={21} /> : <Menu aria-hidden size={21} />}Menu
+        </button>
         <nav id="menu" aria-label="Principal" data-aberto={aberto || undefined}>
-          {links.map(([para, texto]) => <NavLink key={para} to={para} end>{texto}</NavLink>)}
+          {links.map(([para, texto]) => <NavLink key={para} to={para}>{texto}</NavLink>)}
         </nav>
+        {estado.sessao && (
+          <NavLink to="/avisos" className="sino" aria-label={novos ? `Avisos, ${novos} não lidos` : 'Avisos'}>
+            <Bell aria-hidden size={21} />{novos > 0 && <span aria-hidden>{novos}</span>}
+          </NavLink>
+        )}
       </div>
     </header>
   );
@@ -85,7 +83,7 @@ export function App() {
           <Route path="*" element={<NaoEncontrado />} />
         </Routes>
       </main>
-      <footer className="rodape"><div className="largura"><p>In Pulse é um protótipo de portfólio. Pessoas, empresas, tarefas e valores são fictícios.</p><Link to="/sobre">Sobre o case</Link></div></footer>
+      <footer className="rodape"><div className="largura"><p>In Pulse é um protótipo. Pessoas, empresas, tarefas e valores são fictícios.</p><Link to="/sobre">Sobre o case</Link></div></footer>
       <div className="mensagem" role="status" data-visivel={(!!mensagem && !repetida) || undefined}>{mensagem}</div>
     </>
   );

@@ -1,9 +1,11 @@
 import { AREAS, MOTIVOS_COMPROVANTE } from './catalogo';
-import { DIA, HORA, data, nomeCurto } from './texto';
+import { DIA, HORA, data, nomeCurto, plural, reais } from './texto';
 import type { CamposTarefa, Candidatura, Combinado, Estado, Estudante, Papel, Projeto, Startup, StatusCandidatura, Tarefa } from './tipos';
 
 export const PRAZO_ESCOLHA = 7 * DIA;
 export const PRAZO_CONFIRMACAO = 48 * HORA;
+export const VALOR_MAXIMO = 20000;
+export const HORAS_POR_DIA = 8;
 
 export const limiteEscolha = (t: Tarefa) => t.publicadaEm + PRAZO_ESCOLHA;
 /** O que o estudante vê: escolha (7 dias) mais confirmação (48 horas). */
@@ -38,9 +40,11 @@ export function validarTarefa(c: CamposTarefa): ErrosTarefa {
   if (criterios.length < 1 || criterios.length > 3) e.criterios = 'Escreva de 1 a 3 critérios.';
   if (!inteiro(c.horas, 2, 40)) e.horas = 'Informe de 2 a 40 horas. Acima disso, divida em mais de uma tarefa.';
   if (!inteiro(c.prazoDias, 1, 30)) e.prazoDias = 'Informe de 1 a 30 dias.';
-  if (!Number.isFinite(c.valor) || c.valor <= 0) e.valor = 'Informe um valor maior que zero.';
+  else if (!e.horas && c.horas > c.prazoDias * HORAS_POR_DIA) e.prazoDias = `São ${c.horas} horas em ${plural(c.prazoDias, 'dia', 'dias')}. Dê pelo menos ${plural(Math.ceil(c.horas / HORAS_POR_DIA), 'dia', 'dias')}.`;
+  if (!inteiro(c.valor, 1, VALOR_MAXIMO)) e.valor = `Informe um valor sem centavos, de R$ 1 a ${reais(VALOR_MAXIMO)}.`;
   if (c.pagamento.tipo === 'dias' && !inteiro(c.pagamento.dias, 1, 60)) e.pagamentoDias = 'Informe de 1 a 60 dias.';
   if (!inteiro(c.revisoes, 0, 5)) e.revisoes = 'Informe de 0 a 5 revisões.';
+  if (!c.portfolio) e.portfolio = 'Escolha se o estudante pode mostrar este trabalho no portfólio.';
   if (c.area === 'dev' && !c.isolamento) e.isolamento = 'Escolha como a entrega será feita.';
   if (c.area === 'dev' && !c.semAcesso) e.semAcesso = 'Confirme que a tarefa não pede senhas, dados de clientes nem acesso ao sistema no ar.';
   return e;
@@ -100,13 +104,14 @@ export function publicar(s0: Estado, startupId: string, campos: CamposTarefa): {
   if (Object.keys(validarTarefa(campos)).length) throw new Error('Tarefa incompleta');
   const s = clonar(s0);
   const id = novoId(s, 't');
-  s.tarefas.unshift({ ...campos, criterios: campos.criterios.map((x) => x.trim()).filter(Boolean), id, startupId, publicadaEm: s.agora, status: 'aberta' });
+  s.tarefas.unshift({ ...campos, portfolio: campos.portfolio!, criterios: campos.criterios.map((x) => x.trim()).filter(Boolean), id, startupId, publicadaEm: s.agora, status: 'aberta' });
   s.listaVazia = false;
   return { estado: s, id };
 }
 
 export function impedimento(s: Estado, t: Tarefa, e: Estudante): string | null {
-  if (s.candidaturas.some((c) => c.tarefaId === t.id && c.estudanteId === e.id)) return 'Você já se candidatou a esta tarefa.';
+  const minha = s.candidaturas.find((c) => c.tarefaId === t.id && c.estudanteId === e.id);
+  if (minha) return minha.status === 'retirada' ? 'Você retirou sua candidatura a esta tarefa.' : 'Você já se candidatou a esta tarefa.';
   if (!recebeCandidaturas(s, t)) return 'As candidaturas desta tarefa estão encerradas.';
   return null;
 }
@@ -247,3 +252,14 @@ export function filtrar(s: Estado, area: Area2, maxSemana: number | null): Taref
     .sort((a, b) => Number(recebeCandidaturas(s, b)) - Number(recebeCandidaturas(s, a)) || b.publicadaEm - a.publicadaEm);
 }
 export type Area2 = 'todas' | keyof typeof AREAS;
+
+export const projetoEmUso = (s: Estado, projetoId: string) => s.candidaturas.some((c) => c.projetoId === projetoId);
+
+/** Projetos já enviados em uma candidatura ficam, porque a startup ainda os consulta. */
+export function excluirProjeto(s0: Estado, estudanteId: string, projetoId: string): Estado {
+  if (projetoEmUso(s0, projetoId)) throw new Error('Este projeto faz parte de uma candidatura e não pode ser excluído.');
+  const s = clonar(s0);
+  const e = acharEstudante(s, estudanteId);
+  e.projetos = e.projetos.filter((p) => p.id !== projetoId);
+  return s;
+}

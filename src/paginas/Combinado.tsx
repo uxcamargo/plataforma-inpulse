@@ -41,7 +41,7 @@ export function PaginaCombinado() {
       {fechado && <section className="contato" aria-labelledby="contato"><h2 id="contato">Contato liberado</h2>
         {papel === 'startup' ? <p><strong>{e.nome} {e.sobrenome}</strong><br />{e.email}{e.telefone && <><br />{e.telefone}</>}</p>
           : <p><strong>{x.responsavel}, {x.nome}</strong><br />{x.email}{x.telefone && <><br />{x.telefone}</>}</p>}
-        <p>O pagamento é feito fora do In Pulse, direto entre vocês. A plataforma não recebe, não repassa e não garante valores.</p></section>}
+        <p>O pagamento é feito fora da In Pulse, direto entre vocês. A plataforma não recebe, não repassa e não garante valores.</p></section>}
 
       {k.status === 'pendente' && (jaConfirmei
         ? <Recado>Você já confirmou. O contato aparece quando {outro} confirmar, até {dataHora(limiteConfirmacao(k))}. Se isso não acontecer, o combinado é desfeito.</Recado>

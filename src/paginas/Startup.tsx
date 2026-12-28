@@ -5,8 +5,9 @@ import { abrirCandidatos, acharEstudante, acharTarefa, ativa, combinadoAtivo, en
 import { data, nomeCurto, plural } from '../dominio/texto';
 import type { Candidatura, Estado, Tarefa } from '../dominio/tipos';
 import { useLoja, useSessao } from '../loja';
-import { NaoEncontrado, Numeros, Opcoes, PrecisaEntrar, Recado, Selo, Titulo, Vazio } from '../ui';
+import { ConfirmarAcao, NaoEncontrado, Numeros, Opcoes, PrecisaEntrar, Recado, Selo, Titulo, Vazio } from '../ui';
 import { FormStartup } from './Entrar';
+import { copiarParaRascunho, temRascunho } from './NovaTarefa';
 import { VerProjeto } from './Estudante';
 
 function situacao(s: Estado, t: Tarefa): string {
@@ -25,7 +26,7 @@ export function MinhasTarefas() {
   return (
     <>
       <div className="titulo-acao"><Titulo aba="Minhas tarefas">Tarefas da {x.nome}</Titulo><Link className="botao" to="/startup/nova">Publicar tarefa</Link></div>
-      {minhas.length === 0 ? <Vazio titulo="O que está parado por aí?"><p>Descreva o problema com as suas palavras. O In Pulse sugere entrega, horas, prazo e valor, e você ajusta.</p><Link className="botao" to="/startup/nova">Descrever problema</Link></Vazio>
+      {minhas.length === 0 ? <Vazio titulo="O que está parado por aí?"><p>Descreva o problema com as suas palavras. A In Pulse sugere entrega, horas, prazo e valor, e você ajusta.</p><Link className="botao" to="/startup/nova">Descrever problema</Link></Vazio>
         : <ul className="lista-tarefas">{minhas.map((t) => (
           <li key={t.id} className="linha-tarefa"><div className="linha-texto"><h2><Link to={`/startup/tarefas/${t.id}`}>{t.titulo}</Link></h2><p><strong>{situacao(estado, t)}</strong></p></div><Numeros t={t} /></li>))}</ul>}
     </>
@@ -54,11 +55,11 @@ function Candidato({ c, t }: { c: Candidatura; t: Tarefa }) {
         {ativa(c) && t.status === 'aberta' && (recusando ? (
           <form className="painel" onSubmit={(ev) => { ev.preventDefault(); if (!motivo) { setErro('Escolha um motivo. É o retorno que o estudante recebe.'); return; } agir((s) => recusarCandidato(s, c.id, motivo), `${nome} foi avisado.`); }}>
             <Opcoes legenda={`Por que não ${nome}?`} nome={`motivo-${c.id}`} dica="O estudante recebe este motivo agora." opcoes={MOTIVOS_RECUSA.map((m) => [m, m])} valor={motivo} mudar={setMotivo} erro={erro} />
-            <p className="acoes"><button className="botao">Enviar recusa</button><button type="button" className="botao secundario" onClick={() => setRecusando(false)}>Cancelar</button></p>
+            <p className="acoes"><button className="botao perigo">Enviar recusa</button><button type="button" className="botao secundario" onClick={() => setRecusando(false)}>Cancelar</button></p>
           </form>
-        ) : <p className="acoes">
-          <button type="button" className="botao" onClick={() => { let id = ''; if (agir((s) => { const r = escolher(s, c.id); id = r.id; return r.estado; }, `${nome} recebeu o combinado.`)) navegar(`/combinado/${id}`); }}>Escolher {nome}</button>
-          <button type="button" className="botao secundario" onClick={() => setRecusando(true)}>Recusar</button></p>)}
+        ) : <ConfirmarAcao rotulo={`Escolher ${nome}`} classe="botao" perigo={false} pergunta={`Escolher ${nome}? O aviso sai agora, com o combinado. Depois que você confirmar, falta só ${nome} confirmar também, em até 48 horas.`}
+          confirmar={`Sim, escolher ${nome}`} agir={() => { let id = ''; if (agir((s) => { const r = escolher(s, c.id); id = r.id; return r.estado; }, `${nome} recebeu o combinado.`)) navegar(`/combinado/${id}`); }}>
+          <button type="button" className="botao secundario" onClick={() => setRecusando(true)}>Recusar</button></ConfirmarAcao>)}
       </div>
     </li>
   );
@@ -68,7 +69,7 @@ export function Candidatos() {
   const { id } = useParams();
   const { estado, agir } = useLoja();
   const { startup: x } = useSessao();
-  const [encerrando, setEncerrando] = useState(false);
+  const navegar = useNavigate();
   const t = acharTarefa(estado, id);
   const dona = !!t && !!x && t.startupId === x.id;
   useEffect(() => { if (dona) agir((s) => abrirCandidatos(s, t.id)); }, [dona, t?.id, agir]);
@@ -92,9 +93,10 @@ export function Candidatos() {
         {todos.length === 0 ? <Vazio titulo="Ainda sem candidatos"><p>A tarefa está na lista e você recebe um aviso a cada candidatura.{t.status === 'aberta' && ` Se ninguém aparecer até ${data(limiteEscolha(t))}, ela é encerrada.`}</p></Vazio>
           : <><p className="nota">Por ordem de chegada, sem ranking. Nome completo e contato aparecem após as duas confirmações.</p><ol className="candidatos">{todos.map((c) => <Candidato key={c.id} c={c} t={t} />)}</ol></>}
       </section>
-      {t.status === 'aberta' && <section className="encerrar" aria-label="Encerrar tarefa">{encerrando
-        ? <><p>Encerrar avisa todos os candidatos e não pode ser desfeito.</p><p className="acoes"><button type="button" className="botao perigo" onClick={() => agir((s) => encerrarTarefa(s, t.id), 'Tarefa encerrada. Os candidatos foram avisados.')}>Encerrar e avisar todos</button><button type="button" className="botao secundario" onClick={() => setEncerrando(false)}>Manter aberta</button></p></>
-        : <button type="button" className="texto" onClick={() => setEncerrando(true)}>Encerrar tarefa sem escolher</button>}</section>}
+      <section className="encerrar" aria-labelledby="mudar"><h2 id="mudar">Mudar ou encerrar</h2>
+        <p>Uma tarefa publicada não pode ser editada, porque os candidatos já leram as condições. Para mudar algo, publique outra parecida{t.status === 'aberta' && ' e encerre esta'}.</p>
+        <ConfirmarAcao rotulo="Publicar outra parecida" classe="botao secundario" direto={!temRascunho(x.id)} pergunta="Você tem uma tarefa começada e não publicada. Trocar por uma cópia desta?" confirmar="Trocar" voltar="Manter a que comecei" agir={() => { copiarParaRascunho(x.id, t); navegar('/startup/nova'); }} />
+        {t.status === 'aberta' && <ConfirmarAcao rotulo="Encerrar tarefa sem escolher" pergunta="Encerrar avisa todos os candidatos e não pode ser desfeito." confirmar="Encerrar e avisar todos" voltar="Manter aberta" agir={() => agir((s) => encerrarTarefa(s, t.id), 'Tarefa encerrada. Os candidatos foram avisados.')} />}</section>
     </>
   );
 }
@@ -104,7 +106,7 @@ export function PerfilStartup() {
   const { startup: x } = useSessao();
   if (!x) return <PrecisaEntrar papel="startup" />;
   return (
-    <div className="estreito"><Titulo aba="Perfil da startup" apoio="O estudante vê nome, o que a startup faz, site e responsável antes de se candidatar. Não há selo, porque o In Pulse não verifica empresas.">Perfil da {x.nome}</Titulo>
+    <div className="estreito"><Titulo aba="Perfil da startup" apoio="O estudante vê nome, o que a startup faz, site e responsável antes de se candidatar. Não há selo, porque a In Pulse não verifica empresas.">Perfil da {x.nome}</Titulo>
       <FormStartup key={x.id} inicial={x} botao="Salvar perfil" enviar={(d) => agir((s) => ({ ...s, startups: s.startups.map((y) => (y.id === x.id ? { ...y, ...d } : y)) }), 'Perfil salvo.')} /></div>
   );
 }

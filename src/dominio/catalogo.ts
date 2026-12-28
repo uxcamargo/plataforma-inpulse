@@ -3,7 +3,12 @@ import type { Area, CamposTarefa, Pagamento, StatusCandidatura, TipoProjeto, Uso
 export const AREAS: Record<Area, string> = { marketing: 'Marketing', design: 'Design', dev: 'Desenvolvimento' };
 
 export const USO_PORTFOLIO: Record<UsoPortfolio, string> = {
-  publica: 'Pode publicar', sem_citar: 'Pode publicar sem citar a empresa', nao_publica: 'Não pode publicar',
+  publica: 'Pode mostrar no portfólio', sem_citar: 'Pode mostrar no portfólio, sem citar a empresa', nao_publica: 'Não pode mostrar no portfólio',
+};
+export const EXPLICA_PORTFOLIO: Record<UsoPortfolio, string> = {
+  publica: 'Depois da entrega, o estudante pode incluir este trabalho no portfólio e dizer para qual empresa foi feito.',
+  sem_citar: 'Depois da entrega, o estudante pode incluir este trabalho no portfólio, mas sem o nome, o logo ou outro sinal da empresa.',
+  nao_publica: 'O estudante não pode incluir este trabalho no portfólio, nem depois da entrega.',
 };
 
 export const TIPOS_PROJETO: Record<TipoProjeto, string> = {
@@ -88,9 +93,18 @@ export function sugerir(tipo: TipoEntrega, problema: string): CamposTarefa {
   return {
     area: tipo.area, tipoId: tipo.id, titulo: tipo.titulo, problema, entrega: tipo.entrega, criterios: [...tipo.criterios],
     horas: tipo.horas, prazoDias: tipo.prazoDias, valor: Math.round((min + max) / 20) * 10, pagamento: { tipo: 'entrega' },
-    revisoes: tipo.revisoes, portfolio: 'publica', limite: 10,
+    revisoes: tipo.revisoes, limite: 10,
     ...(tipo.area === 'dev' ? { isolamento: 'repositorio' as const, semAcesso: false } : {}),
   };
+}
+
+/** Troca o tipo e mantém o que a startup já tinha mudado na sugestão anterior. */
+export function trocarTipo(c: CamposTarefa, tipo: TipoEntrega): CamposTarefa {
+  const antes = sugerir(tipoPorId(c.tipoId), c.problema);
+  const depois = sugerir(tipo, c.problema);
+  const mudou = (k: keyof CamposTarefa) => JSON.stringify(c[k]) !== JSON.stringify(antes[k]);
+  const mantidos = (['titulo', 'entrega', 'criterios', 'horas', 'prazoDias', 'valor', 'pagamento', 'revisoes', 'portfolio', 'limite'] as const).filter(mudou);
+  return { ...depois, ...Object.fromEntries(mantidos.map((k) => [k, c[k]])) };
 }
 
 export function descreverPagamento(p: Pagamento): string {
