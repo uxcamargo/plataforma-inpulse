@@ -1,0 +1,9 @@
+# Documentos do case, mantidos fora do repositório
+*.pdf
+
+node_modules/
+dist/
+.env*
+*.local
+*.log
+.DS_Store
