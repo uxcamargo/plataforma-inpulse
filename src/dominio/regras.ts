@@ -1,0 +1,249 @@
+import { AREAS, MOTIVOS_COMPROVANTE } from './catalogo';
+import { DIA, HORA, data, nomeCurto } from './texto';
+import type { CamposTarefa, Candidatura, Combinado, Estado, Estudante, Papel, Projeto, Startup, StatusCandidatura, Tarefa } from './tipos';
+
+export const PRAZO_ESCOLHA = 7 * DIA;
+export const PRAZO_CONFIRMACAO = 48 * HORA;
+
+export const limiteEscolha = (t: Tarefa) => t.publicadaEm + PRAZO_ESCOLHA;
+/** O que o estudante vê: escolha (7 dias) mais confirmação (48 horas). */
+export const respostaAte = (t: Tarefa) => limiteEscolha(t) + PRAZO_CONFIRMACAO;
+export const limiteConfirmacao = (c: Combinado) => c.criadoEm + PRAZO_CONFIRMACAO;
+
+export const horasPorSemana = (t: Pick<Tarefa, 'horas' | 'prazoDias'>) => Math.ceil(t.horas / Math.max(1, t.prazoDias / 7));
+
+const ATIVAS: StatusCandidatura[] = ['enviada', 'em_analise'];
+export const ativa = (c: Candidatura) => ATIVAS.includes(c.status);
+/** Retiradas não ocupam vaga no limite. */
+export const recebidas = (s: Estado, tarefaId: string) =>
+  s.candidaturas.filter((c) => c.tarefaId === tarefaId && c.status !== 'retirada').sort((a, b) => a.enviadaEm - b.enviadaEm);
+export const lotada = (s: Estado, t: Tarefa) => t.limite !== null && recebidas(s, t.id).length >= t.limite;
+export const recebeCandidaturas = (s: Estado, t: Tarefa) => t.status === 'aberta' && !lotada(s, t) && s.agora < limiteEscolha(t);
+
+export const acharTarefa = (s: Estado, id?: string) => s.tarefas.find((t) => t.id === id);
+export const acharStartup = (s: Estado, id: string) => s.startups.find((x) => x.id === id)!;
+export const acharEstudante = (s: Estado, id: string) => s.estudantes.find((x) => x.id === id)!;
+export const combinadoAtivo = (s: Estado, tarefaId: string) =>
+  s.combinados.find((c) => c.tarefaId === tarefaId && (c.status === 'pendente' || c.status === 'confirmado'));
+
+export type ErrosTarefa = Partial<Record<keyof CamposTarefa | 'pagamentoDias', string>>;
+
+export function validarTarefa(c: CamposTarefa): ErrosTarefa {
+  const e: ErrosTarefa = {};
+  const inteiro = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
+  if (c.titulo.trim().length < 8) e.titulo = 'Escreva um título com pelo menos 8 letras.';
+  if (c.problema.trim().length < 20) e.problema = 'Descreva o problema com pelo menos 20 letras.';
+  if (c.entrega.trim().length < 10) e.entrega = 'Diga o que será entregue e em que formato.';
+  const criterios = c.criterios.filter((x) => x.trim());
+  if (criterios.length < 1 || criterios.length > 3) e.criterios = 'Escreva de 1 a 3 critérios.';
+  if (!inteiro(c.horas, 2, 40)) e.horas = 'Informe de 2 a 40 horas. Acima disso, divida em mais de uma tarefa.';
+  if (!inteiro(c.prazoDias, 1, 30)) e.prazoDias = 'Informe de 1 a 30 dias.';
+  if (!Number.isFinite(c.valor) || c.valor <= 0) e.valor = 'Informe um valor maior que zero.';
+  if (c.pagamento.tipo === 'dias' && !inteiro(c.pagamento.dias, 1, 60)) e.pagamentoDias = 'Informe de 1 a 60 dias.';
+  if (!inteiro(c.revisoes, 0, 5)) e.revisoes = 'Informe de 0 a 5 revisões.';
+  if (c.area === 'dev' && !c.isolamento) e.isolamento = 'Escolha como a entrega será feita.';
+  if (c.area === 'dev' && !c.semAcesso) e.semAcesso = 'Confirme que a tarefa não pede senhas, dados de clientes nem acesso ao sistema no ar.';
+  return e;
+}
+
+const clonar = (s: Estado): Estado => structuredClone(s);
+const novoId = (s: Estado, prefixo: string) => `${prefixo}${++s.seq}`;
+
+function avisar(s: Estado, papel: Papel, para: string, texto: string, link: string) {
+  s.avisos.unshift({ id: novoId(s, 'av'), papel, para, texto, link, em: s.agora, lido: false });
+}
+
+function encerrarCandidaturas(s: Estado, t: Tarefa, status: StatusCandidatura, motivo: string) {
+  for (const c of s.candidaturas) {
+    if (c.tarefaId !== t.id || !ativa(c)) continue;
+    c.status = status; c.motivo = motivo;
+    avisar(s, 'estudante', c.estudanteId, `${t.titulo}: ${motivo}`, '/candidaturas');
+  }
+}
+
+function encerrar(s: Estado, t: Tarefa, motivo: 'sem_escolha' | 'startup') {
+  t.status = 'encerrada'; t.motivoEncerramento = motivo;
+  encerrarCandidaturas(s, t, 'encerrada', motivo === 'startup'
+    ? 'A startup encerrou a tarefa antes de escolher alguém.'
+    : 'O prazo de escolha acabou e ninguém foi escolhido.');
+  if (motivo === 'sem_escolha') avisar(s, 'startup', t.startupId, `${t.titulo}: o prazo de escolha acabou e a tarefa foi encerrada.`, `/startup/tarefas/${t.id}`);
+}
+
+function desfazer(s: Estado, k: Combinado, status: 'recusado' | 'expirado', quando: number, por?: Papel, motivo?: string) {
+  const t = acharTarefa(s, k.tarefaId)!;
+  const c = s.candidaturas.find((x) => x.id === k.candidaturaId)!;
+  k.status = status; k.recusadoPor = por; k.motivo = motivo;
+  c.status = 'desfeita';
+  c.motivo = status === 'expirado' ? 'As 48 horas acabaram sem as duas confirmações.'
+    : por === 'startup' ? 'A startup não confirmou o combinado.' : 'Você não confirmou o combinado.';
+  if (por !== 'estudante') avisar(s, 'estudante', c.estudanteId, `${t.titulo}: ${c.motivo}`, `/combinado/${k.id}`);
+  if (quando < limiteEscolha(t)) {
+    t.status = 'aberta';
+    if (por !== 'startup') avisar(s, 'startup', t.startupId, `${t.titulo}: o combinado foi desfeito. Você pode escolher outra pessoa.`, `/startup/tarefas/${t.id}`);
+  } else encerrar(s, t, 'sem_escolha');
+}
+
+/** Aplica tudo o que vence entre o relógio anterior e o atual. */
+export function avancarTempo(s0: Estado, ms: number): Estado {
+  const s = clonar(s0);
+  s.agora += ms;
+  for (const k of s.combinados) {
+    if (k.status === 'pendente' && s.agora >= limiteConfirmacao(k)) desfazer(s, k, 'expirado', limiteConfirmacao(k));
+  }
+  for (const t of s.tarefas) {
+    if (t.status === 'aberta' && s.agora >= limiteEscolha(t)) encerrar(s, t, 'sem_escolha');
+  }
+  return s;
+}
+
+export function publicar(s0: Estado, startupId: string, campos: CamposTarefa): { estado: Estado; id: string } {
+  if (Object.keys(validarTarefa(campos)).length) throw new Error('Tarefa incompleta');
+  const s = clonar(s0);
+  const id = novoId(s, 't');
+  s.tarefas.unshift({ ...campos, criterios: campos.criterios.map((x) => x.trim()).filter(Boolean), id, startupId, publicadaEm: s.agora, status: 'aberta' });
+  s.listaVazia = false;
+  return { estado: s, id };
+}
+
+export function impedimento(s: Estado, t: Tarefa, e: Estudante): string | null {
+  if (s.candidaturas.some((c) => c.tarefaId === t.id && c.estudanteId === e.id)) return 'Você já se candidatou a esta tarefa.';
+  if (!recebeCandidaturas(s, t)) return 'As candidaturas desta tarefa estão encerradas.';
+  return null;
+}
+
+export function candidatar(s0: Estado, tarefaId: string, estudanteId: string, projetoId: string, mensagem: string): Estado {
+  const s = clonar(s0);
+  const t = acharTarefa(s, tarefaId)!;
+  const e = acharEstudante(s, estudanteId);
+  const barrado = impedimento(s, t, e);
+  if (barrado) throw new Error(barrado);
+  if (e.matricula.status !== 'verificada') throw new Error('Matrícula não verificada');
+  if (!e.projetos.some((p) => p.id === projetoId)) throw new Error('Projeto inexistente');
+  s.candidaturas.push({ id: novoId(s, 'c'), tarefaId, estudanteId, projetoId, mensagem: mensagem.trim(), enviadaEm: s.agora, status: 'enviada' });
+  avisar(s, 'startup', t.startupId, `${nomeCurto(e)} se candidatou a "${t.titulo}".`, `/startup/tarefas/${t.id}`);
+  return s;
+}
+
+export function abrirCandidatos(s0: Estado, tarefaId: string): Estado {
+  if (!s0.candidaturas.some((c) => c.tarefaId === tarefaId && c.status === 'enviada')) return s0;
+  const s = clonar(s0);
+  for (const c of s.candidaturas) if (c.tarefaId === tarefaId && c.status === 'enviada') c.status = 'em_analise';
+  return s;
+}
+
+export function recusarCandidato(s0: Estado, candidaturaId: string, motivo: string): Estado {
+  const s = clonar(s0);
+  const c = s.candidaturas.find((x) => x.id === candidaturaId)!;
+  if (!ativa(c)) return s0;
+  c.status = 'nao_escolhida'; c.motivo = `${motivo}.`;
+  avisar(s, 'estudante', c.estudanteId, `${acharTarefa(s, c.tarefaId)!.titulo}: você não foi escolhido desta vez. Motivo: ${motivo.toLowerCase()}.`, '/candidaturas');
+  return s;
+}
+
+/** Escolher abre o combinado. Os demais só são avisados depois das duas confirmações. */
+export function escolher(s0: Estado, candidaturaId: string): { estado: Estado; id: string } {
+  const s = clonar(s0);
+  const c = s.candidaturas.find((x) => x.id === candidaturaId)!;
+  const t = acharTarefa(s, c.tarefaId)!;
+  if (t.status !== 'aberta' || !ativa(c) || s.agora >= limiteEscolha(t)) throw new Error('Esta escolha não é mais possível.');
+  c.status = 'escolhida'; t.status = 'combinado';
+  const k: Combinado = { id: novoId(s, 'k'), tarefaId: t.id, candidaturaId, criadoEm: s.agora, status: 'pendente' };
+  s.combinados.push(k);
+  avisar(s, 'estudante', c.estudanteId, `Você foi escolhido para "${t.titulo}". Confirme o combinado até ${data(limiteConfirmacao(k))}.`, `/combinado/${k.id}`);
+  return { estado: s, id: k.id };
+}
+
+export function confirmar(s0: Estado, combinadoId: string, papel: Papel): Estado {
+  const s = clonar(s0);
+  const k = s.combinados.find((x) => x.id === combinadoId)!;
+  if (k.status !== 'pendente') return s0;
+  if (papel === 'startup') k.startupEm ??= s.agora; else k.estudanteEm ??= s.agora;
+  const t = acharTarefa(s, k.tarefaId)!;
+  const c = s.candidaturas.find((x) => x.id === k.candidaturaId)!;
+  if (k.startupEm !== undefined && k.estudanteEm !== undefined) {
+    k.status = 'confirmado'; t.status = 'fechada';
+    encerrarCandidaturas(s, t, 'nao_escolhida', 'Outra pessoa foi escolhida.');
+    avisar(s, 'startup', t.startupId, `Combinado fechado em "${t.titulo}". O contato está liberado.`, `/combinado/${k.id}`);
+    avisar(s, 'estudante', c.estudanteId, `Combinado fechado em "${t.titulo}". O contato está liberado.`, `/combinado/${k.id}`);
+  } else if (papel === 'startup') avisar(s, 'estudante', c.estudanteId, `A startup confirmou "${t.titulo}". Falta você.`, `/combinado/${k.id}`);
+  else avisar(s, 'startup', t.startupId, `${nomeCurto(acharEstudante(s, c.estudanteId))} confirmou "${t.titulo}". Falta você.`, `/combinado/${k.id}`);
+  return s;
+}
+
+export function recusarCombinado(s0: Estado, combinadoId: string, papel: Papel, motivo: string): Estado {
+  const s = clonar(s0);
+  const k = s.combinados.find((x) => x.id === combinadoId)!;
+  if (k.status !== 'pendente') return s0;
+  desfazer(s, k, 'recusado', s.agora, papel, motivo.trim() || undefined);
+  return s;
+}
+
+export function retirar(s0: Estado, candidaturaId: string): Estado {
+  const s = clonar(s0);
+  const c = s.candidaturas.find((x) => x.id === candidaturaId)!;
+  if (!ativa(c)) return s0;
+  c.status = 'retirada';
+  return s;
+}
+
+export function encerrarTarefa(s0: Estado, tarefaId: string): Estado {
+  const s = clonar(s0);
+  const t = acharTarefa(s, tarefaId)!;
+  if (t.status !== 'aberta') return s0;
+  encerrar(s, t, 'startup');
+  return s;
+}
+
+export function mudarLimite(s0: Estado, tarefaId: string, limite: number | null): Estado {
+  const s = clonar(s0);
+  acharTarefa(s, tarefaId)!.limite = limite;
+  return s;
+}
+
+export function enviarComprovante(s0: Estado, id: string): Estado {
+  const s = clonar(s0);
+  acharEstudante(s, id).matricula = { status: 'em_analise' };
+  return s;
+}
+
+export function analisarComprovante(s0: Estado, id: string, aprovado: boolean): Estado {
+  const s = clonar(s0);
+  acharEstudante(s, id).matricula = aprovado
+    ? { status: 'verificada', validade: s.agora + 180 * DIA } : { status: 'recusada', motivo: MOTIVOS_COMPROVANTE };
+  avisar(s, 'estudante', id, aprovado ? 'Matrícula verificada. Você já pode se candidatar.' : 'Seu comprovante foi recusado. Veja o motivo e envie outro.', '/matricula');
+  return s;
+}
+
+export function criarEstudante(s0: Estado, d: Pick<Estudante, 'nome' | 'sobrenome' | 'area' | 'email' | 'telefone'>): Estado {
+  const s = clonar(s0);
+  const id = novoId(s, 'e');
+  s.estudantes.push({ ...d, id, conhecimentos: [], projetos: [], matricula: { status: 'nao_enviada' } });
+  s.sessao = { papel: 'estudante', id };
+  return s;
+}
+
+export function criarStartup(s0: Estado, d: Omit<Startup, 'id' | 'persona'>): Estado {
+  const s = clonar(s0);
+  const id = novoId(s, 's');
+  s.startups.push({ ...d, id });
+  s.sessao = { papel: 'startup', id };
+  return s;
+}
+
+export function salvarProjeto(s0: Estado, estudanteId: string, p: Omit<Projeto, 'id'> & { id?: string }): Estado {
+  const s = clonar(s0);
+  const e = acharEstudante(s, estudanteId);
+  const i = e.projetos.findIndex((x) => x.id === p.id);
+  if (i >= 0) e.projetos[i] = { ...p, id: e.projetos[i].id };
+  else e.projetos.push({ ...p, id: novoId(s, 'p') });
+  return s;
+}
+
+export function filtrar(s: Estado, area: Area2, maxSemana: number | null): Tarefa[] {
+  if (s.listaVazia) return [];
+  return s.tarefas
+    .filter((t) => (t.status === 'aberta' || t.status === 'combinado') && (area === 'todas' || t.area === area))
+    .filter((t) => maxSemana === null || horasPorSemana(t) <= maxSemana)
+    .sort((a, b) => Number(recebeCandidaturas(s, b)) - Number(recebeCandidaturas(s, a)) || b.publicadaEm - a.publicadaEm);
+}
+export type Area2 = 'todas' | keyof typeof AREAS;
