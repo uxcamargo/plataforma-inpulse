@@ -20,16 +20,19 @@ export function Inicio() {
       </div>
 
       {primeira && (
-        <section className="cartaz" aria-labelledby="cartaz-titulo">
-          <div className="cartaz-topo">
-            <h2 id="cartaz-titulo"><Link to={`/tarefas/${primeira.id}`}>{primeira.titulo}</Link></h2>
-            <p>{acharStartup(estado, primeira.startupId).nome} · {AREAS[primeira.area]}</p>
-          </div>
-          <Numeros t={primeira} tamanho="cartaz" />
-          <div className="cartaz-base">
-            <p>{primeira.entrega}</p>
-            <p className="linha-condicoes"><span>{plural(primeira.revisoes, 'revisão', 'revisões')}</span><UsoPortfolio uso={primeira.portfolio} /></p>
-            <Sinais t={primeira} />
+        <section aria-labelledby="recente">
+          <h2 id="recente">Tarefa mais recente</h2>
+          <div className="cartaz">
+            <div className="cartaz-topo">
+              <h3><Link to={`/tarefas/${primeira.id}`}>{primeira.titulo}</Link></h3>
+              <p>{acharStartup(estado, primeira.startupId).nome} · {AREAS[primeira.area]}</p>
+            </div>
+            <Numeros t={primeira} tamanho="cartaz" />
+            <div className="cartaz-base">
+              <p>{primeira.entrega}</p>
+              <p className="linha-condicoes"><span>{plural(primeira.revisoes, 'revisão', 'revisões')}</span><UsoPortfolio uso={primeira.portfolio} /></p>
+              <Sinais t={primeira} />
+            </div>
           </div>
         </section>
       )}

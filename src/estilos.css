@@ -126,9 +126,9 @@ button.texto:hover { text-decoration-color: currentColor; }
 .abertura .titulo { margin: 0; }
 .abertura h1 { font-size: var(--t5); font-stretch: 116%; font-weight: 800; letter-spacing: -.035em; line-height: 1; }
 .abertura .acoes { margin-top: var(--e4); }
-main .cartaz { margin-top: 0; background: var(--branco); border: 2px solid var(--tinta); }
+.cartaz { background: var(--branco); border: 2px solid var(--tinta); }
 .cartaz-topo { display: flex; justify-content: space-between; align-items: baseline; gap: var(--e4); padding: var(--e4) var(--e5); }
-.cartaz-topo h2, main .cartaz h2 { margin: 0; }
+.cartaz-topo h3 { margin: 0; }
 .cartaz-base { display: grid; grid-template-columns: 1.618fr 1fr 1.272fr; padding: var(--e4) 0; }
 .cartaz-base > * { padding-inline: var(--e5); }
 .linha-condicoes { display: flex; flex-wrap: wrap; gap: 0 var(--e4); }
