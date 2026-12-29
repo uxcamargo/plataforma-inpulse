@@ -17,7 +17,7 @@ code: React
 
 - **Universitários** de marketing, design e desenvolvimento, sem histórico profissional, que buscam o primeiro trabalho pago. Usam muito o celular.
 - **Startups pequenas**, com tarefas paradas e pouco tempo ou recurso para contratar um especialista.
-- **Quem avalia o portfólio** do autor e precisa ver os dois lados sem criar conta.
+- **Quem avalia o portfólio** do autor e precisa ver os dois lados sem criar conta. A página “Sobre o case” fala com quem contrata para gestão ou liderança de produto: mostra processo, decisões, metas e limites.
 
 ## Product Purpose
 

@@ -258,7 +258,7 @@ Diretos e firmes, com altura mínima de 3rem.
 Valor, horas e prazo, nesta ordem e sempre com rótulo e unidade. Há três tamanhos:
 - **Linha:** nas listas, sem fundo.
 - **Ficha:** no detalhe, na prévia e no combinado, sobre amarelo.
-- **Cartaz:** na página inicial, sobre amarelo, para a tarefa aberta mais recente, sob o título “Tarefa mais recente”.
+- **Cartaz:** na página inicial, sobre amarelo, para a tarefa aberta mais recente, sob o título “Tarefa mais recente”. Abre com um clique em qualquer ponto, como as linhas da lista.
 
 ### Faixa do combinado
 Tem duas metades, uma para cada lado. Cada confirmação preenche a sua em amarelo, em 300ms, da borda para o centro. Com as duas prontas, o fio central some e o contato abre logo abaixo.

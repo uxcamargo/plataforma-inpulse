@@ -39,4 +39,6 @@ npm test
 
 ## Como foi feito
 
+Entrevistas com personas sintéticas, depois o PRD, depois 36 perguntas para fechar o escopo com a skill Grill Me, e só então design (skill Impeccable) e código, no Claude Code. A página "Sobre o case" conta cada etapa.
+
 React, TypeScript e Vite, com ajuda de IA. Não há servidor: os dados ficam no navegador. As regras do produto estão em `src/dominio`, separadas das telas.
