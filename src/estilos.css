@@ -285,7 +285,7 @@ main .lados section { margin: 0; max-width: 30rem; }
 .etiquetas button:hover { color: var(--vermelho); }
 .projeto dl { margin-top: var(--e3); }
 .projeto dl > div + div { margin-top: var(--e3); }
-.projeto dt { font-size: .9rem; color: var(--tinta-suave); }
+.projeto dt, .link-trabalhos dt { font-size: .9rem; color: var(--tinta-suave); }
 .projeto dd { max-width: 68ch; }
 .barra-limite { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: var(--e4); margin-bottom: var(--e4); }
 .barra-limite .campo { min-width: 12rem; }

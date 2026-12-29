@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TIPOS, reconhecerTipo, sugerir, tipoPorId, trocarTipo } from './catalogo';
 import { estadoInicial } from './exemplo';
 import * as r from './regras';
-import { DIA, HORA, emailInstitucional, nomeCurto, pareceCitarInstituicao } from './texto';
+import { DIA, HORA, emailInstitucional, erroLinkTrabalhos, nomeCurto, pareceCitarInstituicao } from './texto';
 
 const base = () => estadoInicial(1_800_000_000_000);
 const c = (s: ReturnType<typeof base>, id: string) => s.candidaturas.find((x) => x.id === id)!;
@@ -57,6 +57,13 @@ describe('candidatura', () => {
     expect(s.avisos[0].texto).toContain('Lucas A.');
     expect(s.avisos[0].texto).not.toContain('Andrade');
   });
+  it('aceita um link opcional e completa o endereço', () => {
+    const sem = r.candidatar(base(), 't1', 'camila', 'pc1', 'Oi').candidaturas.at(-1)!;
+    expect(sem.link).toBeUndefined();
+    const com = r.candidatar(base(), 't1', 'camila', 'pc1', 'Oi', ' github.com/camila ').candidaturas.at(-1)!;
+    expect(com.link).toBe('https://github.com/camila');
+    expect(() => r.candidatar(base(), 't1', 'camila', 'pc1', 'Oi', 'linkedin.com/in/camila')).toThrow(/LinkedIn/);
+  });
   it('fecha ao atingir o limite e reabre se a startup aumentar', () => {
     const s = base();
     const t = r.acharTarefa(s, 't7')!;
@@ -98,6 +105,8 @@ describe('instituição oculta', () => {
     expect(pareceCitarInstituicao('Projeto da UFMG')).toBe(true);
     expect(pareceCitarInstituicao('Trabalho em grupo da faculdade')).toBe(false);
   });
+  it.each(['https://www.linkedin.com/in/ana', 'br.linkedin.com/in/ana', 'alunos.escola.edu.br/ana', 'usp.br/ana', 'minhafaculdade.com.br/ana', 'ana@gmail.com', 'javascript:alert(1)', 'meu site'])('recusa o link %s', (l) => expect(erroLinkTrabalhos(l)).toBeTruthy());
+  it.each(['', 'github.com/ana', 'https://ana.design', 'behance.net/ana', 'github.com/ana/trabalho-da-faculdade'])('aceita o link "%s"', (l) => expect(erroLinkTrabalhos(l)).toBeNull());
   it('a startup vê só primeiro nome e inicial', () => expect(nomeCurto(base().estudantes[0])).toBe('Lucas A.'));
 });
 
@@ -107,6 +116,11 @@ it('os dados de exemplo são coerentes', () => {
   for (const t of s.tarefas) expect(r.validarTarefa(t)).toEqual({});
   for (const k of s.combinados) expect(c(s, k.candidaturaId)).toMatchObject({ tarefaId: k.tarefaId, status: 'escolhida' });
   for (const x of s.candidaturas) expect(r.acharEstudante(s, x.estudanteId).projetos.some((p) => p.id === x.projetoId)).toBe(true);
+  for (const x of s.candidaturas) if (x.link) {
+    expect(erroLinkTrabalhos(x.link)).toBeNull();
+    expect(x.link).toContain('.example');
+  }
+  expect(s.candidaturas.some((x) => x.link) && s.candidaturas.some((x) => !x.link)).toBe(true);
   expect(r.filtrar(s, 'todas', 5).every((t) => r.horasPorSemana(t) <= 5)).toBe(true);
 });
 

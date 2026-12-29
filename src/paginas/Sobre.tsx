@@ -28,6 +28,7 @@ export function Sobre() {
           <li><strong>Critério de pronto dentro da entrega.</strong> Sem ele, uma “revisão” pode significar qualquer coisa.</li>
           <li><strong>Sem contagem de vagas para o estudante.</strong> Mostrar quantas faltam criaria pressa. O card mostra quando a tarefa foi publicada e até quando haverá resposta.</li>
           <li><strong>Permissão de portfólio por extenso.</strong> A tarefa dizia só “Pode publicar”, e não ficava claro o quê nem onde. Agora ela diz se o trabalho pode ir para o portfólio e se a empresa pode ser citada. A startup precisa escolher: não há resposta pronta.</li>
+          <li><strong>Link próprio, mas opcional.</strong> Quem se candidata pode enviar GitHub, portfólio ou site. Não é obrigatório, para não afastar quem ainda não tem um. O formulário recusa LinkedIn, que mostra a formação, e pede para ocultar instituição e contato na página.</li>
           <li><strong>Sem selo para startups.</strong> O estudante comprova a matrícula, mas a empresa só declara seus dados. Um selo diria que alguém verificou.</li>
         </ul></section>
       <section aria-labelledby="s-inspecao"><h2 id="s-inspecao">Inspeção com personas sintéticas</h2>
@@ -41,7 +42,7 @@ export function Sobre() {
           <li>As faixas de valor por hora são fictícias.</li>
           <li>A análise da matrícula, a passagem do tempo e a outra pessoa são controladas em “Simular”, no topo.</li>
           <li>Os dados ficam só neste navegador.</li>
-          <li>A regra que recusa e-mail institucional e alerta sobre nomes de instituições não reconhece todos os casos. Ocultar a instituição depende, em parte, de quem se candidata.</li>
+          <li>A regra que recusa e-mail institucional e alerta sobre nomes de instituições não reconhece todos os casos. Ela também não abre os links enviados: ocultar a instituição e o contato na página depende de quem se candidata.</li>
         </ul></section>
       <section aria-labelledby="s-proximo"><h2 id="s-proximo">Próximos passos</h2>
         <ul className="lista-simples"><li>Testar com 3 startups e 3 universitários, usando uma tarefa real de cada startup.</li><li>Incluir na tarefa um campo sobre reuniões e horários.</li><li>Fazer uma revisão jurídica, para separar trabalho autônomo de estágio ou emprego.</li></ul>

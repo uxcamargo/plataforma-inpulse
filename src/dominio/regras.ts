@@ -1,5 +1,5 @@
 import { AREAS, MOTIVOS_COMPROVANTE } from './catalogo';
-import { DIA, HORA, data, nomeCurto, plural, reais } from './texto';
+import { DIA, HORA, completarLink, data, erroLinkTrabalhos, nomeCurto, plural, reais } from './texto';
 import type { CamposTarefa, Candidatura, Combinado, Estado, Estudante, Papel, Projeto, Startup, StatusCandidatura, Tarefa } from './tipos';
 
 export const PRAZO_ESCOLHA = 7 * DIA;
@@ -116,7 +116,7 @@ export function impedimento(s: Estado, t: Tarefa, e: Estudante): string | null {
   return null;
 }
 
-export function candidatar(s0: Estado, tarefaId: string, estudanteId: string, projetoId: string, mensagem: string): Estado {
+export function candidatar(s0: Estado, tarefaId: string, estudanteId: string, projetoId: string, mensagem: string, link = ''): Estado {
   const s = clonar(s0);
   const t = acharTarefa(s, tarefaId)!;
   const e = acharEstudante(s, estudanteId);
@@ -124,7 +124,9 @@ export function candidatar(s0: Estado, tarefaId: string, estudanteId: string, pr
   if (barrado) throw new Error(barrado);
   if (e.matricula.status !== 'verificada') throw new Error('Matrícula não verificada');
   if (!e.projetos.some((p) => p.id === projetoId)) throw new Error('Projeto inexistente');
-  s.candidaturas.push({ id: novoId(s, 'c'), tarefaId, estudanteId, projetoId, mensagem: mensagem.trim(), enviadaEm: s.agora, status: 'enviada' });
+  const erroLink = erroLinkTrabalhos(link);
+  if (erroLink) throw new Error(erroLink);
+  s.candidaturas.push({ id: novoId(s, 'c'), tarefaId, estudanteId, projetoId, mensagem: mensagem.trim(), link: completarLink(link) || undefined, enviadaEm: s.agora, status: 'enviada' });
   avisar(s, 'startup', t.startupId, `${nomeCurto(e)} se candidatou a "${t.titulo}".`, `/startup/tarefas/${t.id}`);
   return s;
 }

@@ -1,7 +1,7 @@
 import { DIA, HORA } from './texto';
 import type { Candidatura, Estado, Tarefa } from './tipos';
 
-export const VERSAO = 1;
+export const VERSAO = 2;
 
 /** Dados fictícios. Endereços terminam em .example, domínio reservado que não existe. */
 export function estadoInicial(agora = Date.now()): Estado {
@@ -56,8 +56,8 @@ export function estadoInicial(agora = Date.now()): Estado {
   ];
 
   let n = 0;
-  const cand = (tarefaId: string, estudanteId: string, projetoId: string, dias: number, status: Candidatura['status'], mensagem: string, motivo?: string): Candidatura =>
-    ({ id: `c0${++n}`, tarefaId, estudanteId, projetoId, mensagem, enviadaEm: ha(dias, 1), status, motivo });
+  const cand = (tarefaId: string, estudanteId: string, projetoId: string, dias: number, status: Candidatura['status'], mensagem: string, extra: Pick<Candidatura, 'link' | 'motivo'> = {}): Candidatura =>
+    ({ id: `c0${++n}`, tarefaId, estudanteId, projetoId, mensagem, enviadaEm: ha(dias, 1), status, ...extra });
 
   return {
     versao: VERSAO, agora, seq: 100, sessao: null, listaVazia: false, tarefas,
@@ -92,20 +92,20 @@ export function estadoInicial(agora = Date.now()): Estado {
         projetos: [{ id: 'pf1', titulo: 'Cartazes para um cineclube', tipo: 'pessoal', contexto: 'Série de seis cartazes com o mesmo sistema visual.', papel: 'Fiz o sistema, os cartazes e a impressão.' }] },
     ],
     candidaturas: [
-      cand('t3', 'bruna', 'pb1', 2, 'enviada', 'Já escrevi oito edições de um boletim e aprendi a cortar texto. Começaria pelo que a clínica já cadastrou durante o teste.'),
+      cand('t3', 'bruna', 'pb1', 2, 'enviada', 'Já escrevi oito edições de um boletim e aprendi a cortar texto. Começaria pelo que a clínica já cadastrou durante o teste.', { link: 'https://textosdabruna.example' }),
       cand('t3', 'joao', 'pj1', 1, 'enviada', 'Gosto de textos curtos com um pedido só. Entregaria o primeiro e-mail logo no início, para acertar o tom antes dos outros.'),
-      cand('t2', 'yasmin', 'py1', 0, 'enviada', 'Fiz um robô parecido, que lê uma planilha e prepara avisos. Consigo separar bem a parte que monta a mensagem.'),
-      cand('t4', 'rafael', 'pr1', 1, 'em_analise', 'O dia de entrega parece o mesmo problema que resolvi na busca de linhas: a informação que decide estava escondida.'),
-      cand('t4', 'helena', 'ph1', 1, 'em_analise', 'Tenho cuidado com instruções passo a passo e posso ilustrar os dias de entrega.'),
-      cand('t7', 'tiago', 'pt1', 2, 'em_analise', 'Diagramei um relatório com muitos dados e posso montar um modelo fácil de reaproveitar.'),
-      cand('t7', 'helena', 'ph1', 2, 'em_analise', 'Penso primeiro no fundo da sala: letra grande e pouco texto por slide.'),
+      cand('t2', 'yasmin', 'py1', 0, 'enviada', 'Fiz um robô parecido, que lê uma planilha e prepara avisos. Consigo separar bem a parte que monta a mensagem.', { link: 'https://github.example/yasmin-dev' }),
+      cand('t4', 'rafael', 'pr1', 1, 'em_analise', 'O dia de entrega parece o mesmo problema que resolvi na busca de linhas: a informação que decide estava escondida.', { link: 'https://portfolio.example/rafael' }),
+      cand('t4', 'helena', 'ph1', 1, 'em_analise', 'Tenho cuidado com instruções passo a passo e posso ilustrar os dias de entrega.', { link: 'https://helenailustra.example' }),
+      cand('t7', 'tiago', 'pt1', 2, 'em_analise', 'Diagramei um relatório com muitos dados e posso montar um modelo fácil de reaproveitar.', { link: 'https://portfolio.example/tiago' }),
+      cand('t7', 'helena', 'ph1', 2, 'em_analise', 'Penso primeiro no fundo da sala: letra grande e pouco texto por slide.', { link: 'https://helenailustra.example' }),
       cand('t7', 'andre', 'pa1', 2, 'em_analise', 'Meu modelo de slides já é usado por doze pessoas e tem versão de alto contraste.'),
-      cand('t7', 'livia', 'pf1', 1, 'em_analise', 'Faço cartazes, então penso em leitura a distância o tempo todo.'),
-      cand('t7', 'rafael', 'pr1', 1, 'em_analise', 'Posso criar os slides como componentes, para a equipe montar novas versões.'),
+      cand('t7', 'livia', 'pf1', 1, 'em_analise', 'Faço cartazes, então penso em leitura a distância o tempo todo.', { link: 'https://cartazesdalivia.example' }),
+      cand('t7', 'rafael', 'pr1', 1, 'em_analise', 'Posso criar os slides como componentes, para a equipe montar novas versões.', { link: 'https://portfolio.example/rafael' }),
       cand('t8', 'camila', 'pc1', 2, 'escolhida', 'Trabalho com atendimento e sei ouvir o que a pessoa quis dizer. Consigo dedicar os fins de semana.'),
       cand('t8', 'joao', 'pj1', 1, 'em_analise', 'Já escrevi roteiros e posso destacar as melhores falas da entrevista.'),
-      cand('t9', 'livia', 'pf1', 11, 'escolhida', 'A série de cartazes que fiz usa um sistema que muda de cor a cada edição, como a safra.'),
-      cand('t9', 'rafael', 'pr1', 10, 'nao_escolhida', 'Posso montar as peças com componentes no Figma, fáceis de trocar todo mês.', 'Outra pessoa foi escolhida.'),
+      cand('t9', 'livia', 'pf1', 11, 'escolhida', 'A série de cartazes que fiz usa um sistema que muda de cor a cada edição, como a safra.', { link: 'https://cartazesdalivia.example' }),
+      cand('t9', 'rafael', 'pr1', 10, 'nao_escolhida', 'Posso montar as peças com componentes no Figma, fáceis de trocar todo mês.', { link: 'https://portfolio.example/rafael', motivo: 'Outra pessoa foi escolhida.' }),
     ],
     combinados: [
       { id: 'k1', tarefaId: 't8', candidaturaId: 'c011', criadoEm: ha(0, 20), startupEm: ha(0, 19), status: 'pendente' },

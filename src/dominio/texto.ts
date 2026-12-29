@@ -40,5 +40,19 @@ export function emailInstitucional(email: string): boolean {
 export const emailValido = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 export const linkValido = (link: string) => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(link);
 
+/** Quem digita "github.com/nome" não precisa saber que falta o https://. */
+export const completarLink = (link: string) => { const l = link.trim(); return !l || /^[a-z]+:/i.test(l) ? l : `https://${l}`; };
+
+/** Regra simples pelo endereço. O conteúdo da página é responsabilidade de quem envia. */
+export function erroLinkTrabalhos(texto: string): string | null {
+  const link = completarLink(texto);
+  if (!link) return null;
+  if (!linkValido(link) || link.includes('@')) return 'Use o endereço de uma página, como github.com/seu-usuario.';
+  const dominio = link.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+  if (/(^|\.)linkedin\.com$/.test(dominio)) return 'O LinkedIn mostra onde você estuda. Use GitHub, portfólio ou site.';
+  if (pareceCitarInstituicao(link) || /universidade|faculdade/.test(dominio)) return 'Este endereço mostra sua instituição de ensino. Use outro ou deixe em branco.';
+  return null;
+}
+
 export const citaAcessoSensivel = (texto: string) =>
   /\b(senhas?|produção|banco de dados|dados? d[eo]s? clientes?|chave de api|servidor|acesso ao sistema)\b/i.test(texto);

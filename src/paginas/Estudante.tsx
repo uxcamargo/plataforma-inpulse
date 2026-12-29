@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { STATUS, TIPOS_PROJETO } from '../dominio/catalogo';
 import { acharStartup, acharTarefa, ativa, candidatar, enviarComprovante, excluirProjeto, impedimento, limiteConfirmacao, projetoEmUso, respostaAte, retirar, salvarProjeto } from '../dominio/regras';
-import { data, dataHora, linkValido, nomeCurto, pareceCitarInstituicao } from '../dominio/texto';
+import { completarLink, data, dataHora, erroLinkTrabalhos, linkValido, nomeCurto, pareceCitarInstituicao } from '../dominio/texto';
 import type { Estudante, Projeto, TipoProjeto } from '../dominio/tipos';
 import { useLoja, useSessao } from '../loja';
 import { Campo, ConfirmarAcao, FichaEntrega, LinkExterno, NaoEncontrado, Opcoes, PrecisaEntrar, Recado, ResumoErros, Selo, Titulo, Vazio, useErros } from '../ui';
@@ -14,10 +14,14 @@ export function VerProjeto({ p, nivel: H = 'h3' }: { p: Projeto; nivel?: 'h3' | 
     <div className="projeto">
       <H>{p.titulo}</H><p className="linha-quem">{TIPOS_PROJETO[p.tipo]}</p>
       <dl><div><dt>Contexto</dt><dd>{p.contexto}</dd></div><div><dt>Papel de quem fez</dt><dd>{p.papel}</dd></div>
-        {p.link && <div><dt>Link</dt><dd><LinkExterno href={p.link} /></dd></div>}</dl>
+        {p.link && <div><dt>Link do projeto</dt><dd><LinkExterno href={p.link} /></dd></div>}</dl>
     </div>
   );
 }
+
+/** Link enviado na candidatura. Aparece igual para quem enviou e para a startup. */
+export const LinkTrabalhos = ({ href }: { href?: string }) => href
+  ? <dl className="link-trabalhos"><div><dt>GitHub, portfólio ou site</dt><dd><LinkExterno href={href} /></dd></div></dl> : null;
 
 const AvisoInstituicao = ({ texto }: { texto: string }) => pareceCitarInstituicao(texto)
   ? <Recado tom="alerta"><strong>Parece que há o nome de uma instituição aqui.</strong> Remova antes de continuar. A startup não deve saber onde você estuda.</Recado>
@@ -29,13 +33,13 @@ function FormProjeto({ e, projeto, fechar }: { e: Estudante; projeto?: Projeto; 
   const [revisei, setRevisei] = useState(false);
   const inicial = useRef(JSON.stringify(p));
   const tudo = `${p.titulo}\n${p.contexto}\n${p.papel}\n${p.link ?? ''}`;
-  const link = p.link?.trim();
+  const link = completarLink(p.link ?? '');
   const { erros, vez, tentar } = useErros(() => {
     const x: Record<string, string> = {};
     if (p.titulo.trim().length < 3) x['p-titulo'] = 'Dê um nome ao projeto.';
     if (p.contexto.trim().length < 15) x['p-contexto'] = 'Conte para que o projeto foi feito.';
     if (p.papel.trim().length < 10) x['p-papel'] = 'Conte o que você fez no projeto.';
-    if (link && !linkValido(link)) x['p-link'] = 'Use o endereço completo, começando com https://.';
+    if (link && !linkValido(link)) x['p-link'] = 'Use o endereço de uma página, como github.com/seu-usuario/projeto.';
     if (!revisei) x['p-revisei'] = 'Confirme que o projeto não mostra sua instituição.';
     return x;
   });
@@ -137,7 +141,7 @@ export function Matricula() {
 }
 
 /** O rascunho sobrevive a sair da página para reler a tarefa ou mexer no perfil. */
-const lerRascunho = (chave: string) => { try { return JSON.parse(sessionStorage.getItem(chave) ?? '{}') as { projeto?: string; mensagem?: string }; } catch { return {}; } };
+const lerRascunho = (chave: string) => { try { return JSON.parse(sessionStorage.getItem(chave) ?? '{}') as { projeto?: string; mensagem?: string; link?: string }; } catch { return {}; } };
 
 export function Candidatar() {
   const { id } = useParams();
@@ -151,12 +155,17 @@ function FormCandidatura({ id }: { id?: string }) {
   const chave = `in-pulse-candidatura:${id}:${e?.id}`;
   const [projeto, setProjeto] = useState(() => { const p = lerRascunho(chave).projeto; return e?.projetos.some((x) => x.id === p) ? p! : ''; });
   const [mensagem, setMensagem] = useState(() => lerRascunho(chave).mensagem ?? '');
-  useEffect(() => { try { if (projeto || mensagem) sessionStorage.setItem(chave, JSON.stringify({ projeto, mensagem })); } catch { /* segue sem rascunho */ } }, [chave, projeto, mensagem]);
+  const [link, setLink] = useState(() => lerRascunho(chave).link ?? '');
+  const [revisei, setRevisei] = useState(false);
+  useEffect(() => { try { if (projeto || mensagem || link) sessionStorage.setItem(chave, JSON.stringify({ projeto, mensagem, link })); } catch { /* segue sem rascunho */ } }, [chave, projeto, mensagem, link]);
   const { erros, vez, tentar } = useErros(() => {
     const x: Record<string, string> = {};
     if (!projeto) x.projeto = 'Escolha um projeto.';
     if (mensagem.trim().length < 20) x.mensagem = 'Escreva pelo menos 20 letras sobre como você faria a tarefa.';
     else if (pareceCitarInstituicao(mensagem)) x.mensagem = 'Remova o nome da instituição de ensino da mensagem.';
+    const erroLink = erroLinkTrabalhos(link);
+    if (erroLink) x.link = erroLink;
+    else if (link.trim() && !revisei) x['link-revisei'] = 'Confirme que a página não mostra sua instituição nem seu contato.';
     return x;
   });
   const [enviada, setEnviada] = useState(false);
@@ -181,12 +190,15 @@ function FormCandidatura({ id }: { id?: string }) {
       {bloqueio ?? (
         <form noValidate onSubmit={(ev) => {
           ev.preventDefault();
-          if (tentar() && agir((s) => candidatar(s, t.id, e.id, projeto, mensagem), 'Candidatura enviada.')) { sessionStorage.removeItem(chave); setEnviada(true); window.scrollTo(0, 0); }
+          if (tentar() && agir((s) => candidatar(s, t.id, e.id, projeto, mensagem, link), 'Candidatura enviada.')) { sessionStorage.removeItem(chave); setEnviada(true); window.scrollTo(0, 0); }
         }}>
           <ResumoErros erros={erros} vez={vez} />
           <Opcoes legenda="Projeto que mostra que você consegue" nome="projeto" valor={projeto} mudar={setProjeto} erro={erros.projeto} opcoes={e.projetos.map((p) => [p.id, <><strong>{p.titulo}</strong><small>{TIPOS_PROJETO[p.tipo]}</small></>])} />
           <Campo id="mensagem" rotulo="Mensagem" dica={`Como você faria esta tarefa? ${mensagem.length} de 500 letras.`} erro={erros.mensagem}>{(p) => <textarea {...p} rows={5} maxLength={500} value={mensagem} onChange={(v) => setMensagem(v.target.value)} />}</Campo>
           <AvisoInstituicao texto={mensagem} />
+          <Campo id="link" rotulo="GitHub, portfólio ou site (opcional)" dica="A startup abre este link antes de escolher. Oculte na página sua instituição de ensino, e-mail e telefone." erro={erros.link}>{(p) => <input {...p} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={200} placeholder="github.com/seu-usuario" value={link} onChange={(v) => { setLink(v.target.value); setRevisei(false); }} />}</Campo>
+          {link.trim() && <div><label className="caixa"><input id="link-revisei" type="checkbox" checked={revisei} aria-invalid={erros['link-revisei'] ? true : undefined} aria-describedby={erros['link-revisei'] ? 'link-revisei-erro' : undefined} onChange={(v) => setRevisei(v.target.checked)} /><span>Revisei a página. Ela não mostra minha instituição, meu e-mail nem meu telefone. Sei que meu nome completo pode aparecer nela.</span></label>
+            {erros['link-revisei'] && <p className="erro" id="link-revisei-erro">{erros['link-revisei']}</p>}</div>}
           <button className="botao">Enviar candidatura</button>
         </form>)}
     </div>
@@ -208,7 +220,7 @@ export function MinhasCandidaturas() {
           return (
             <li key={c.id}>
               <div><h2><Link to={`/tarefas/${t.id}`}>{t.titulo}</Link></h2><p className="linha-quem">{acharStartup(estado, t.startupId).nome} · enviada em {data(c.enviadaEm)}</p>
-                <details><summary>Ver o que você enviou</summary><blockquote>{c.mensagem}</blockquote><VerProjeto p={e.projetos.find((p) => p.id === c.projetoId)!} /></details></div>
+                <details><summary>Ver o que você enviou</summary><blockquote>{c.mensagem}</blockquote><VerProjeto p={e.projetos.find((p) => p.id === c.projetoId)!} /><LinkTrabalhos href={c.link} /></details></div>
               <div className="situacao"><p className={`status status-${c.status}`}>{STATUS[c.status]}</p>
                 {ativa(c) && <p>Resposta até {data(respostaAte(t))}</p>}
                 {c.motivo && <p>{c.motivo}</p>}

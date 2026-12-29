@@ -8,7 +8,7 @@ import { useLoja, useSessao } from '../loja';
 import { ConfirmarAcao, NaoEncontrado, Numeros, Opcoes, PrecisaEntrar, Recado, Selo, Titulo, Vazio } from '../ui';
 import { FormStartup } from './Entrar';
 import { copiarParaRascunho, temRascunho } from './NovaTarefa';
-import { VerProjeto } from './Estudante';
+import { LinkTrabalhos, VerProjeto } from './Estudante';
 
 function situacao(s: Estado, t: Tarefa): string {
   const total = recebidas(s, t.id).length;
@@ -50,6 +50,7 @@ function Candidato({ c, t }: { c: Candidatura; t: Tarefa }) {
       <div>
         <blockquote>{c.mensagem}</blockquote>
         <VerProjeto p={p} nivel="h4" />
+        <LinkTrabalhos href={c.link} />
         {!ativa(c) && <p className={`status status-${c.status}`}>{STATUS[c.status].replace(' por você', '')}</p>}
         {!ativa(c) && c.status === 'nao_escolhida' && c.motivo && <p>{c.motivo}</p>}
         {ativa(c) && t.status === 'aberta' && (recusando ? (

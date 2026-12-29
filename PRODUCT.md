@@ -39,6 +39,7 @@ A startup descreve o problema, ajusta uma sugestão e publica. O estudante lê o
 - Sinais do card: "Publicada há X dias", "Resposta até [data]" (9º dia) e "Candidaturas encerradas".
 - A startup tem 7 dias para escolher; o escolhido tem 48 horas para confirmar. Os demais em análise são avisados só após as duas confirmações. Uma recusa individual é avisada na hora, com motivo.
 - A instituição de ensino nunca aparece para a startup, nem afeta busca ou ordem. Antes do contato, ela vê só primeiro nome e inicial.
+- Candidatura: um projeto do perfil, uma mensagem e, se a pessoa quiser, um link de GitHub, portfólio ou site. A startup vê o link antes de escolher. LinkedIn e endereços de instituição são recusados, e a ausência do link não é mostrada à startup.
 - Links externos exigem confirmação do estudante. E-mail institucional é recusado.
 - Tarefa de desenvolvimento exige confirmação de isolamento.
 - O combinado pode ser impresso ou salvo em PDF e avisa que não é contrato.

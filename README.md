@@ -12,7 +12,7 @@ Startups pequenas deixam tarefas paradas, e universitários não conseguem o pri
 
 - Descrever um problema e receber uma sugestão de tarefa, montada por regras.
 - Filtrar tarefas por área e por horas livres na semana.
-- Comprovar matrícula e se candidatar com um projeto.
+- Comprovar matrícula e se candidatar com um projeto e, se quiser, um link de GitHub, portfólio ou site.
 - Comparar candidatos, escolher ou recusar com motivo.
 - Confirmar o combinado dos dois lados e só então ver o contato.
 

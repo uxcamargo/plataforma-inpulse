@@ -41,6 +41,8 @@ export type StatusCandidatura =
 
 export interface Candidatura {
   id: string; tarefaId: string; estudanteId: string; projetoId: string; mensagem: string;
+  /** GitHub, portfólio ou site. Opcional, e a startup vê antes de escolher. */
+  link?: string;
   enviadaEm: number; status: StatusCandidatura; motivo?: string;
 }
 
