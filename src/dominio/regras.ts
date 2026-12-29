@@ -1,5 +1,5 @@
-import { AREAS, MOTIVOS_COMPROVANTE } from './catalogo';
-import { DIA, HORA, comPonto, completarLink, data, erroLinkTrabalhos, nomeCurto, pareceCitarInstituicao, plural, reais } from './texto';
+import { AREAS, MOTIVOS_COMPROVANTE, semAcento } from './catalogo';
+import { DIA, HORA, comPonto, completarLink, data, dataHora, erroLinkTrabalhos, nomeCurto, pareceCitarInstituicao, plural, reais } from './texto';
 import type { CamposTarefa, Candidatura, Combinado, Estado, Estudante, Papel, Projeto, Startup, StatusCandidatura, Tarefa } from './tipos';
 
 export const PRAZO_ESCOLHA = 7 * DIA;
@@ -33,17 +33,18 @@ export type ErrosTarefa = Partial<Record<keyof CamposTarefa | 'pagamentoDias', s
 export function validarTarefa(c: CamposTarefa): ErrosTarefa {
   const e: ErrosTarefa = {};
   const inteiro = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
+  const quebrado = (n: number, min: number, max: number) => n > min && n < max && !Number.isInteger(n);
   if (c.titulo.trim().length < 8) e.titulo = 'Escreva um título com pelo menos 8 letras.';
   if (c.problema.trim().length < 20) e.problema = 'Descreva o problema com pelo menos 20 letras.';
   if (c.entrega.trim().length < 10) e.entrega = 'Diga o que será entregue e em que formato.';
   const criterios = c.criterios.filter((x) => x.trim());
   if (criterios.length < 1 || criterios.length > 3) e.criterios = 'Escreva de 1 a 3 critérios.';
-  if (!inteiro(c.horas, 2, 40)) e.horas = 'Informe de 2 a 40 horas. Acima disso, divida em mais de uma tarefa.';
-  if (!inteiro(c.prazoDias, 1, 30)) e.prazoDias = 'Informe de 1 a 30 dias.';
+  if (!inteiro(c.horas, 2, 40)) e.horas = quebrado(c.horas, 2, 40) ? `Use um número inteiro, como ${Math.ceil(c.horas)}.` : 'Informe de 2 a 40 horas. Acima disso, divida em mais de uma tarefa.';
+  if (!inteiro(c.prazoDias, 1, 30)) e.prazoDias = quebrado(c.prazoDias, 1, 30) ? `Use um número inteiro, como ${Math.ceil(c.prazoDias)}.` : 'Informe de 1 a 30 dias.';
   else if (!e.horas && c.horas > c.prazoDias * HORAS_POR_DIA) e.prazoDias = `São ${c.horas} horas em ${plural(c.prazoDias, 'dia', 'dias')}. Dê pelo menos ${plural(Math.ceil(c.horas / HORAS_POR_DIA), 'dia', 'dias')}.`;
   if (!inteiro(c.valor, 1, VALOR_MAXIMO)) e.valor = `Informe um valor sem centavos, de R$ 1 a ${reais(VALOR_MAXIMO)}.`;
-  if (c.pagamento.tipo === 'dias' && !inteiro(c.pagamento.dias, 1, 60)) e.pagamentoDias = 'Informe de 1 a 60 dias.';
-  if (!inteiro(c.revisoes, 0, 5)) e.revisoes = 'Informe de 0 a 5 revisões.';
+  if (c.pagamento.tipo === 'dias' && !inteiro(c.pagamento.dias, 1, 60)) e.pagamentoDias = quebrado(c.pagamento.dias, 1, 60) ? `Use um número inteiro, como ${Math.ceil(c.pagamento.dias)}.` : 'Informe de 1 a 60 dias.';
+  if (!inteiro(c.revisoes, 0, 5)) e.revisoes = quebrado(c.revisoes, 0, 5) ? `Use um número inteiro, como ${Math.ceil(c.revisoes)}.` : 'Informe de 0 a 5 revisões.';
   if (!c.portfolio) e.portfolio = 'Escolha se o estudante pode mostrar este trabalho no portfólio.';
   if (c.area === 'dev' && !c.isolamento) e.isolamento = 'Escolha como a entrega será feita.';
   if (c.area === 'dev' && !c.semAcesso) e.semAcesso = 'Confirme que a tarefa não pede senhas, dados de clientes nem acesso ao sistema no ar.';
@@ -151,6 +152,8 @@ export function recusarCandidato(s0: Estado, candidaturaId: string, motivo: stri
   return s;
 }
 
+export const recusarCandidatos = (s: Estado, ids: string[], motivo: string): Estado => ids.reduce((x, id) => recusarCandidato(x, id, motivo), s);
+
 /** Escolher abre o combinado. Os demais só são avisados depois das duas confirmações. */
 export function escolher(s0: Estado, candidaturaId: string): { estado: Estado; id: string } {
   const s = clonar(s0);
@@ -161,6 +164,7 @@ export function escolher(s0: Estado, candidaturaId: string): { estado: Estado; i
   const k: Combinado = { id: novoId(s, 'k'), tarefaId: t.id, candidaturaId, criadoEm: s.agora, status: 'pendente' };
   s.combinados.push(k);
   avisar(s, 'estudante', c.estudanteId, `Você foi escolhido para "${t.titulo}". Confirme o combinado até ${data(limiteConfirmacao(k))}.`, `/combinado/${k.id}`);
+  avisar(s, 'startup', t.startupId, `Falta você confirmar o combinado de "${t.titulo}", até ${dataHora(limiteConfirmacao(k))}.`, `/combinado/${k.id}`);
   return { estado: s, id: k.id };
 }
 
@@ -268,13 +272,34 @@ export function salvarConhecimentos(s0: Estado, estudanteId: string, lista: stri
 
 export function salvarProjeto(s0: Estado, estudanteId: string, p: Omit<Projeto, 'id'> & { id?: string }): Estado {
   if ([p.titulo, p.contexto, p.papel, p.link ?? ''].some(pareceCitarInstituicao)) throw new Error('Remova o nome da instituição de ensino do projeto.');
+  const erroLink = erroLinkTrabalhos(p.link ?? '');
+  if (erroLink) throw new Error(erroLink);
   const s = clonar(s0);
   const e = acharEstudante(s, estudanteId);
   const i = e.projetos.findIndex((x) => x.id === p.id);
+  // O que já foi enviado não muda: a startup escolhe pelo que leu.
+  if (i >= 0) for (const c of s.candidaturas) if (c.projetoId === p.id && !c.projeto) c.projeto = { ...e.projetos[i] };
   if (i >= 0) e.projetos[i] = { ...p, id: e.projetos[i].id };
   else e.projetos.push({ ...p, id: novoId(s, 'p') });
   return s;
 }
+
+/** Procura todas as palavras, sem diferenciar acentos nem maiúsculas. */
+export function contemBusca(s: Estado, t: Tarefa, busca: string): boolean {
+  const texto = semAcento([t.titulo, t.problema, t.entrega, ...t.criterios, AREAS[t.area], acharStartup(s, t.startupId).nome].join(' '));
+  return semAcento(busca).split(/\s+/).every((palavra) => texto.includes(palavra));
+}
+
+export function alternarSalva(s0: Estado, estudanteId: string, tarefaId: string): Estado {
+  const s = clonar(s0);
+  const e = acharEstudante(s, estudanteId);
+  const salvas = e.salvas ?? [];
+  e.salvas = salvas.includes(tarefaId) ? salvas.filter((x) => x !== tarefaId) : [tarefaId, ...salvas];
+  return s;
+}
+
+/** Inclui as que já encerraram, para a pessoa saber o que houve com elas. */
+export const tarefasSalvas = (s: Estado, e: Estudante): Tarefa[] => (e.salvas ?? []).map((id) => acharTarefa(s, id)).filter((t) => !!t);
 
 export function filtrar(s: Estado, area: Area2, maxSemana: number | null): Tarefa[] {
   if (s.listaVazia) return [];
@@ -285,6 +310,7 @@ export function filtrar(s: Estado, area: Area2, maxSemana: number | null): Taref
 }
 export type Area2 = 'todas' | keyof typeof AREAS;
 
+export const projetoEnviado = (s: Estado, c: Candidatura) => c.projeto ?? acharEstudante(s, c.estudanteId).projetos.find((p) => p.id === c.projetoId)!;
 export const projetoEmUso = (s: Estado, projetoId: string) => s.candidaturas.some((c) => c.projetoId === projetoId);
 
 /** Projetos já enviados em uma candidatura ficam, porque a startup ainda os consulta. */

@@ -21,6 +21,8 @@ export interface Matricula {
 export interface Estudante {
   id: string; nome: string; sobrenome: string; area: Area; conhecimentos: string[];
   email: string; telefone: string; projetos: Projeto[]; matricula: Matricula; persona?: string;
+  /** Tarefas guardadas para ver depois. Só o estudante vê. */
+  salvas?: string[];
 }
 
 export interface CamposTarefa {
@@ -43,6 +45,8 @@ export interface Candidatura {
   id: string; tarefaId: string; estudanteId: string; projetoId: string; mensagem: string;
   /** GitHub, portfólio ou site. Opcional, e a startup vê antes de escolher. */
   link?: string;
+  /** Cópia do projeto como foi enviado, guardada quando o estudante o edita depois. */
+  projeto?: Projeto;
   enviadaEm: number; status: StatusCandidatura; motivo?: string;
 }
 

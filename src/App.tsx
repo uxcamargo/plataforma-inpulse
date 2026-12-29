@@ -7,12 +7,15 @@ import { Avisos } from './paginas/Avisos';
 import { PaginaCombinado } from './paginas/Combinado';
 import { Cadastro, Entrar } from './paginas/Entrar';
 import { Candidatar, Matricula, MinhasCandidaturas, PerfilEstudante } from './paginas/Estudante';
+import { ComoFunciona } from './paginas/ComoFunciona';
 import { Inicio } from './paginas/Inicio';
 import { NovaTarefa } from './paginas/NovaTarefa';
+import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada';
 import { Sobre } from './paginas/Sobre';
 import { Candidatos, MinhasTarefas, PerfilStartup } from './paginas/Startup';
 import { DetalheTarefa, ListaTarefas } from './paginas/Tarefas';
-import { NaoEncontrado } from './ui';
+
+const AJUDA: [string, string] = ['/como-funciona', 'Como funciona'];
 
 function Cabecalho() {
   const { estado } = useLoja();
@@ -22,9 +25,9 @@ function Cabecalho() {
   useEffect(() => setAberto(false), [pathname]);
   const novos = estado.avisos.filter((a) => a.papel === estado.sessao?.papel && a.para === estado.sessao.id && !a.lido).length;
   const links: [string, string][] = startup
-    ? [['/startup/tarefas', 'Minhas tarefas'], ['/startup/nova', 'Publicar tarefa'], ['/tarefas', 'Ver tarefas'], ['/startup/perfil', startup.nome]]
-    : estudante ? [['/tarefas', 'Tarefas'], ['/candidaturas', 'Candidaturas'], ['/perfil', `Perfil de ${estudante.nome}`]]
-      : [['/tarefas', 'Tarefas'], ['/startup/nova', 'Publicar tarefa'], ['/entrar', 'Entrar']];
+    ? [['/startup/tarefas', 'Minhas tarefas'], ['/startup/nova', 'Publicar tarefa'], ['/tarefas', 'Ver tarefas'], ['/startup/perfil', startup.nome], AJUDA]
+    : estudante ? [['/tarefas', 'Tarefas'], ['/candidaturas', 'Candidaturas'], ['/perfil', `Perfil de ${estudante.nome}`], AJUDA]
+      : [['/tarefas', 'Tarefas'], ['/startup/nova', 'Publicar tarefa'], AJUDA, ['/entrar', 'Entrar']];
   return (
     <header className="cabecalho">
       <div className="largura">
@@ -79,11 +82,12 @@ export function App() {
           <Route path="/startup/tarefas/:id" element={<Candidatos />} />
           <Route path="/combinado/:id" element={<PaginaCombinado />} />
           <Route path="/avisos" element={<Avisos />} />
+          <Route path="/como-funciona" element={<ComoFunciona />} />
           <Route path="/sobre" element={<Sobre />} />
-          <Route path="*" element={<NaoEncontrado />} />
+          <Route path="*" element={<PaginaNaoEncontrada />} />
         </Routes>
       </main>
-      <footer className="rodape"><div className="largura"><p>In Pulse é um protótipo. Pessoas, empresas, tarefas e valores são fictícios.</p><Link to="/sobre">Sobre o case</Link></div></footer>
+      <footer className="rodape"><div className="largura"><p>In Pulse é um protótipo. Pessoas, empresas, tarefas e valores são fictícios.</p><nav aria-label="Rodapé"><Link to="/como-funciona">Como funciona</Link><Link to="/sobre">Sobre o case</Link></nav></div></footer>
       <div className="mensagem" role="status" data-visivel={(!!mensagem && !repetida) || undefined}>{mensagem}</div>
     </>
   );

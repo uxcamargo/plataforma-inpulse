@@ -4,8 +4,10 @@ import { AREAS } from '../dominio/catalogo';
 import { criarEstudante, criarStartup } from '../dominio/regras';
 import { ERRO_TELEFONE, emailInstitucional, emailValido, linkValido, talvezInstitucional, telefoneValido } from '../dominio/texto';
 import type { Area, Estudante, Papel, Startup } from '../dominio/tipos';
+import { guardarRascunho, lerRascunho } from '../rascunho';
 import { useLoja } from '../loja';
-import { Campo, NaoEncontrado, Opcoes, Recado, ResumoErros, Titulo, focarEm, useErros } from '../ui';
+import { PaginaNaoEncontrada } from './PaginaNaoEncontrada';
+import { Campo, Opcoes, Recado, ResumoErros, Titulo, focarEm, useErros } from '../ui';
 
 /** Só aceita caminhos internos. */
 const destinoSeguro = (v: string | null, padrao: string) => (v && /^\/(?!\/)/.test(v) ? v : padrao);
@@ -49,17 +51,17 @@ type DadosStartup = Omit<Startup, 'id' | 'persona'>;
 /** O que foi digitado sobrevive a sair da página, no cadastro e na edição do perfil. */
 function useDados<T extends object>(chave: string, vazio: T, inicial?: T) {
   const base = inicial ? Object.fromEntries(Object.keys(vazio).map((k) => [k, inicial[k as keyof T]])) as T : vazio;
-  const [d, setD] = useState<T>(() => { try { return { ...base, ...JSON.parse(sessionStorage.getItem(chave) ?? '{}') }; } catch { return base; } });
+  const [d, setD] = useState<T>(() => ({ ...base, ...lerRascunho<Partial<T>>(chave) }));
   const mudou = JSON.stringify(d) !== JSON.stringify(base);
-  useEffect(() => { try { if (mudou) sessionStorage.setItem(chave, JSON.stringify(d)); else sessionStorage.removeItem(chave); } catch { /* segue sem rascunho */ } }, [chave, mudou, d]);
+  useEffect(() => guardarRascunho(chave, mudou ? d : null), [chave, mudou, d]);
   /** Depois de salvar: o perfil fica com o texto já limpo, e o cadastro perde o rascunho. */
-  const salvou = (limpo: T) => { if (inicial) setD(limpo); else sessionStorage.removeItem(chave); };
-  const pendente = !!inicial && mudou && <Recado><p>Você tem alterações não salvas. Elas ficam guardadas nesta aba.</p><button type="button" className="texto" onClick={() => { setD(base); focarEm('nome'); }}>Descartar alterações</button></Recado>;
+  const salvou = (limpo: T) => { if (inicial) setD(limpo); else guardarRascunho(chave, null); };
+  const pendente = !!inicial && mudou && <Recado><p>Você tem alterações não salvas. Elas ficam guardadas neste navegador.</p><button type="button" className="texto" onClick={() => { setD(base); focarEm('nome'); }}>Descartar alterações</button></Recado>;
   return { d, setD, salvou, pendente };
 }
 
 export function FormEstudante({ id, inicial, enviar, botao }: { id?: string; inicial?: DadosEstudante; enviar: (d: DadosEstudante) => void; botao: string }) {
-  const { d, setD, salvou, pendente } = useDados<DadosEstudante>(id ? `in-pulse-perfil:${id}` : 'in-pulse-cadastro-estudante', { nome: '', sobrenome: '', area: 'marketing', email: '', telefone: '' }, inicial);
+  const { d, setD, salvou, pendente } = useDados<DadosEstudante>(id ? `perfil:${id}` : 'cadastro-estudante', { nome: '', sobrenome: '', area: 'marketing', email: '', telefone: '' }, inicial);
   const muda = (k: keyof DadosEstudante) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const { erros, vez, tentar } = useErros(() => {
     const e: Record<string, string> = {};
@@ -88,7 +90,7 @@ export function FormEstudante({ id, inicial, enviar, botao }: { id?: string; ini
 }
 
 export function FormStartup({ id, inicial, enviar, botao }: { id?: string; inicial?: DadosStartup; enviar: (d: DadosStartup) => void; botao: string }) {
-  const { d, setD, salvou, pendente } = useDados<DadosStartup>(id ? `in-pulse-perfil:${id}` : 'in-pulse-cadastro-startup', { nome: '', faz: '', site: '', responsavel: '', email: '', telefone: '' }, inicial);
+  const { d, setD, salvou, pendente } = useDados<DadosStartup>(id ? `perfil:${id}` : 'cadastro-startup', { nome: '', faz: '', site: '', responsavel: '', email: '', telefone: '' }, inicial);
   const muda = (k: keyof DadosStartup) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const site = /^https?:\/\//i.test(d.site.trim()) ? d.site.trim() : `https://${d.site.trim()}`;
   const { erros, vez, tentar } = useErros(() => {
@@ -131,5 +133,5 @@ export function Cadastro() {
     <div className="estreito"><Titulo aba="Criar perfil" apoio="O estudante vê estes dados antes de se candidatar.">Criar perfil de startup</Titulo>
       <FormStartup botao="Criar perfil" enviar={(d) => { agir((s) => criarStartup(s, d), 'Perfil criado. Descreva sua primeira tarefa.'); navegar(destinoSeguro(busca.get('voltar'), '/startup/nova')); }} /></div>
   );
-  return <NaoEncontrado />;
+  return <PaginaNaoEncontrada />;
 }

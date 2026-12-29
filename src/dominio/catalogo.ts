@@ -69,23 +69,26 @@ export const TIPOS: TipoEntrega[] = [
 
 export const tipoPorId = (id: string) => TIPOS.find((t) => t.id === id)!;
 
-const semAcento = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/e-mail/g, 'email');
+export const semAcento = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/e-mail/g, 'email');
 
-/** Reconhece o tipo de entrega por palavras-chave. Não há IA: é uma simulação por regras. */
-export function reconhecerTipo(problema: string): TipoEntrega | null {
-  const texto = ` ${semAcento(problema).replace(/[^a-z0-9]+/g, ' ')} `;
-  let melhor: TipoEntrega | null = null;
-  let maior = 0;
-  for (const t of TIPOS) {
-    const pontos = t.termos.reduce((n, termo) => n + (texto.includes(` ${termo} `) ? 1 : 0), 0);
-    if (pontos > maior) { maior = pontos; melhor = t; }
-  }
-  return melhor;
+/** Reconhece o tipo de entrega por palavras-chave. Não há IA: é uma simulação por regras. Em caso de empate, devolve todos, e a startup escolhe. */
+export function reconhecerTipos(problema: string): TipoEntrega[] {
+  const texto = ` ${semAcento(problema).replace(/(https?:\/\/|www\.)\S+/g, ' ').replace(/[^a-z0-9]+/g, ' ')} `;
+  const pontos = TIPOS.map((t) => t.termos.filter((termo) => texto.includes(` ${termo} `)).length);
+  const maior = Math.max(...pontos);
+  return maior === 0 ? [] : TIPOS.filter((_, i) => pontos[i] === maior);
 }
 
 export function faixaDeValor(area: Area, horas: number): [number, number] {
   const [min, max] = VALOR_HORA[area];
   return [min * horas, max * horas];
+}
+
+/** Compara o valor com a faixa. "Alto" é mais que o dobro do teto: costuma ser um zero a mais. */
+export function foraDaFaixa(area: Area, horas: number, valor: number): 'baixo' | 'alto' | null {
+  if (!Number.isInteger(horas) || horas < 2 || horas > 40 || !(valor > 0)) return null;
+  const [min, max] = faixaDeValor(area, horas);
+  return valor < min ? 'baixo' : valor > max * 2 ? 'alto' : null;
 }
 
 export function sugerir(tipo: TipoEntrega, problema: string): CamposTarefa {

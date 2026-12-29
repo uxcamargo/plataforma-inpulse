@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { VERSAO, estadoInicial } from './dominio/exemplo';
+import { apagarRascunhos } from './rascunho';
 import type { Estado, Estudante, Startup } from './dominio/tipos';
 
 const CHAVE = 'in-pulse';
@@ -65,7 +66,7 @@ export function Provedor({ children }: { children: ReactNode }) {
     }
   }, [gravar]);
 
-  const reiniciar = useCallback(() => { sessionStorage.clear(); gravar(estadoInicial()); dizer('Dados reiniciados.'); }, [gravar]);
+  const reiniciar = useCallback(() => { sessionStorage.clear(); apagarRascunhos(); gravar(estadoInicial()); dizer('Dados reiniciados.'); }, [gravar]);
 
   useEffect(() => {
     const outraAba = (e: StorageEvent) => {

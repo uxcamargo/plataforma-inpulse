@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { Titulo } from '../ui';
 
 const PASSOS: [string, ReactNode, string][] = [
@@ -11,7 +10,7 @@ const PASSOS: [string, ReactNode, string][] = [
     'O escopo ficou fechado antes da primeira tela, e regras do PRD mudaram.'],
   ['Desenhar e construir', <>Com as decisões tomadas, dirigi a construção no Claude Code. A skill <strong>Impeccable</strong> orientou o design: hierarquia, tipografia, contraste e uso no celular. O protótipo é código de verdade, em React e TypeScript.</>,
     'Os dois lados da jornada funcionam, do cadastro à liberação do contato.'],
-  ['Revisar e corrigir', <>Pedi à IA uma avaliação pelas dez heurísticas de Nielsen e uma inspeção com as seis personas. A primeira versão fez 26 de 40 pontos nas heurísticas. Usei a lista de falhas para decidir o que corrigir e testei cada tela em três larguras. Depois de duas rodadas de correções, três novas avaliações por IA, com o mesmo critério, deram 30, 31 e 33.</>,
+  ['Revisar e corrigir', <>Testei a usabilidade com agentes de LLM independentes, em 5 rodadas de 3 agentes, para cobrir o máximo de problemas possível. Cada um percorreu o site sem ver o trabalho dos outros e deu nota pelas dez heurísticas de Nielsen. Entre as rodadas, escolhi o que corrigir. A primeira versão fez 26 de 40 pontos, em uma única avaliação. Na última rodada, as notas foram 32, 33 e 33. Também fiz uma inspeção com as seis personas e conferi as telas em três larguras.</>,
     'Permissão de portfólio mais clara, prevenção de erros e confirmação antes de ações sem volta.'],
 ];
 
@@ -57,7 +56,6 @@ export function Sobre() {
         <Titulo aba="Sobre o case">Da hipótese ao produto navegável.</Titulo>
         <div>
           <p>A In Pulse é um case de portfólio sobre como eu conduzo um produto: investigar o problema, escrever o PRD, cortar escopo, decidir e entregar, com IA para ir mais rápido.</p>
-          <p className="acoes"><Link className="botao" to="/tarefas">Abrir protótipo</Link></p>
         </div>
       </div>
       <dl className="numeros numeros-ficha"><div><dt>Perguntas respondidas antes da primeira tela</dt><dd>36</dd></div><div><dt>Personas sintéticas</dt><dd>6</dd></div><div><dt>Do 1º commit ao site no ar</dt><dd><small>cerca de</small> 2 <small>h</small></dd></div></dl>
@@ -94,8 +92,7 @@ export function Sobre() {
 
       <section className="regras" aria-labelledby="s-trago"><h2 id="s-trago">O que eu levo para um time de produto</h2>
         <dl>{TRAGO.map(([nome, texto]) => <div key={nome}><dt>{nome}</dt><dd>{texto}</dd></div>)}</dl>
-        <p>Se você procura alguém para gerenciar ou liderar um produto, este case mostra como eu penso, decido e entrego.</p>
-        <p className="acoes"><Link className="botao" to="/tarefas">Abrir protótipo</Link></p></section>
+        <p>Se você procura alguém para gerenciar ou liderar um produto, este case mostra como eu penso, decido e entrego.</p></section>
     </div>
   );
 }

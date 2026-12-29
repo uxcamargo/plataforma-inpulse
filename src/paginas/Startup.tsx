@@ -1,20 +1,29 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MOTIVOS_RECUSA, STATUS } from '../dominio/catalogo';
-import { abrirCandidatos, acharEstudante, acharTarefa, ativa, combinadoAtivo, encerrarTarefa, escolher, limiteEscolha, mudarLimite, recebeCandidaturas, recebidas, recusarCandidato } from '../dominio/regras';
-import { comPonto, data, nomeCurto, plural } from '../dominio/texto';
-import type { Candidatura, Estado, Tarefa } from '../dominio/tipos';
+import { abrirCandidatos, acharEstudante, acharTarefa, ativa, combinadoAtivo, encerrarTarefa, escolher, limiteConfirmacao, limiteEscolha, mudarLimite, projetoEnviado, recebeCandidaturas, recebidas, recusarCandidato, recusarCandidatos } from '../dominio/regras';
+import { comPonto, data, dataHora, nomeCurto, plural } from '../dominio/texto';
+import type { Candidatura, Combinado, Estado, Tarefa } from '../dominio/tipos';
 import { useLoja, useSessao } from '../loja';
-import { ConfirmarAcao, NaoEncontrado, Numeros, Opcoes, PrecisaEntrar, Recado, Selo, Titulo, Vazio, aoTopo, focarEm, usePainel } from '../ui';
+import { ConfirmarAcao, NaoEncontrado, Numeros, Opcoes, PrecisaEntrar, Recado, ResumoErros, Sair, Selo, Titulo, Vazio, aoTopo, focarEm, useErros, usePainel } from '../ui';
 import { FormStartup } from './Entrar';
-import { copiarParaRascunho, temRascunho } from './NovaTarefa';
+import { copiarParaRascunho, resumoRascunho, temRascunho } from './NovaTarefa';
 import { LinkTrabalhos, VerProjeto } from './Estudante';
 
+const nomeEscolhido = (s: Estado, k: Combinado) => nomeCurto(acharEstudante(s, s.candidaturas.find((c) => c.id === k.candidaturaId)!.estudanteId));
+
 function situacao(s: Estado, t: Tarefa): string {
-  const total = recebidas(s, t.id).length;
+  const todos = recebidas(s, t.id);
+  const total = todos.filter(ativa).length;
   if (t.status === 'fechada') return 'Combinado fechado';
-  if (t.status === 'combinado') return 'Esperando as duas confirmações';
+  if (t.status === 'combinado') {
+    const k = combinadoAtivo(s, t.id);
+    if (!k) return 'Esperando as duas confirmações';
+    const ate = dataHora(limiteConfirmacao(k));
+    return k.startupEm === undefined ? `Falta você confirmar até ${ate}` : `Falta ${nomeEscolhido(s, k)} confirmar até ${ate}`;
+  }
   if (t.status === 'encerrada') return t.motivoEncerramento === 'startup' ? 'Encerrada por você' : 'Encerrada sem escolha';
+  if (todos.length > 0 && total === 0) return 'Ninguém em análise. Veja o que fazer';
   return total === 0 ? 'Ainda sem candidatos' : `${plural(total, 'candidato', 'candidatos')}. Escolha até ${data(limiteEscolha(t))}`;
 }
 
@@ -23,12 +32,16 @@ export function MinhasTarefas() {
   const { startup: x } = useSessao();
   if (!x) return <PrecisaEntrar papel="startup" />;
   const minhas = estado.tarefas.filter((t) => t.startupId === x.id);
+  const rascunho = resumoRascunho(x.id);
+  const meFalta = (t: Tarefa) => { const k = t.status === 'combinado' ? combinadoAtivo(estado, t.id) : undefined; return k && k.startupEm === undefined ? k : undefined; };
   return (
     <>
       <div className="titulo-acao"><Titulo aba="Minhas tarefas">Tarefas da {x.nome}</Titulo><Link className="botao" to="/startup/nova">Publicar tarefa</Link></div>
-      {minhas.length === 0 ? <Vazio titulo="O que está parado por aí?"><p>Descreva o problema com as suas palavras. A In Pulse sugere entrega, horas, prazo e valor, e você ajusta.</p><Link className="botao" to="/startup/nova">Descrever problema</Link></Vazio>
-        : <ul className="lista-tarefas">{minhas.map((t) => (
-          <li key={t.id} className="linha-tarefa"><div className="linha-texto"><h2><Link to={`/startup/tarefas/${t.id}`}>{t.titulo}</Link></h2><p><strong>{situacao(estado, t)}</strong></p></div><Numeros t={t} /></li>))}</ul>}
+      {minhas.length === 0 && !rascunho ? <Vazio titulo="O que está parado por aí?"><p>Descreva o problema com as suas palavras. A In Pulse sugere entrega, horas, prazo e valor, e você ajusta.</p><Link className="botao" to="/startup/nova">Descrever problema</Link></Vazio>
+        : <ul className="lista-tarefas">
+          {rascunho && <li className="linha-tarefa"><div className="linha-texto"><h2><Link to="/startup/nova">{rascunho.titulo}</Link></h2><p><strong>{rascunho.situacao}</strong></p><p>Só você vê. <span className="texto-link">Continuar rascunho</span></p></div>{rascunho.campos && <Numeros t={rascunho.campos} />}</li>}
+          {minhas.map((t) => (
+          <li key={t.id} className="linha-tarefa"><div className="linha-texto"><h2><Link to={`/startup/tarefas/${t.id}`}>{t.titulo}</Link></h2><p><strong>{situacao(estado, t)}</strong></p>{meFalta(t) && <p><Link className="botao acima" to={`/combinado/${meFalta(t)!.id}`}>Confirmar combinado</Link></p>}</div><Numeros t={t} /></li>))}</ul>}
     </>
   );
 }
@@ -40,7 +53,7 @@ function Candidato({ c, t }: { c: Candidatura; t: Tarefa }) {
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
   const e = acharEstudante(estado, c.estudanteId);
-  const p = e.projetos.find((x) => x.id === c.projetoId)!;
+  const p = projetoEnviado(estado, c);
   const nome = nomeCurto(e);
   const k = c.status === 'desfeita' ? estado.combinados.findLast((x) => x.candidaturaId === c.id) : undefined;
   return (
@@ -62,6 +75,7 @@ function Candidato({ c, t }: { c: Candidatura; t: Tarefa }) {
             if (agir((s) => recusarCandidato(s, c.id, motivo), `${nome} recebeu o aviso.`)) focarEm(`candidato-${c.id}`);
           }}>
             <Opcoes legenda={`Por que não ${nome}?`} nome={`motivo-${c.id}`} dica="O estudante recebe este motivo agora." opcoes={MOTIVOS_RECUSA.map((m) => [m, m])} valor={motivo} mudar={(m) => { setMotivo(m); setErro(''); }} erro={erro} focar />
+            <Recado tom="alerta"><strong>Esta decisão é definitiva.</strong> Depois de recusar, você não poderá escolher {nome} nesta tarefa.</Recado>
             <p className="acoes"><button className="botao perigo">Enviar recusa</button><button type="button" className="botao secundario" onClick={recusa.fechar}>Cancelar</button></p>
           </form>
         ) : <ConfirmarAcao rotulo={`Escolher ${nome}`} classe="botao" perigo={false} pergunta={`Escolher ${nome}? O aviso sai agora, com o combinado. Depois que você confirmar, falta só ${nome} confirmar também, em até 48 horas.`}
@@ -69,6 +83,41 @@ function Candidato({ c, t }: { c: Candidatura; t: Tarefa }) {
           <button ref={recusa.botao} type="button" className="botao secundario" onClick={recusa.abrir}>Recusar</button></ConfirmarAcao>)}
       </div>
     </li>
+  );
+}
+
+/** Um motivo para várias pessoas. Cada uma recebe o próprio aviso. */
+function RecusarVarios({ candidatos }: { candidatos: Candidatura[] }) {
+  const { estado, agir } = useLoja();
+  const { aberto, botao, abrir, fechar, concluir, aoTeclar } = usePainel();
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [motivo, setMotivo] = useState('');
+  // Alguém pode ter retirado a candidatura enquanto o painel estava aberto.
+  const escolhidos = marcados.filter((id) => candidatos.some((c) => c.id === id));
+  const { erros, vez, tentar, limpar } = useErros(() => ({
+    ...(escolhidos.length ? {} : { 'recusar-0': 'Marque pelo menos uma pessoa.' }),
+    ...(motivo ? {} : { 'motivo-varios': 'Escolha um motivo. É o retorno que cada estudante recebe.' }),
+  }) as Record<string, string>);
+  const sair = () => { setMarcados([]); setMotivo(''); limpar(); };
+  if (!aberto) return <p><button ref={botao} type="button" className="botao secundario" onClick={abrir}>Recusar várias pessoas</button></p>;
+  const n = escolhidos.length;
+  const todos = n === candidatos.length;
+  return (
+    <form className="painel" onKeyDown={aoTeclar} aria-label="Recusar várias pessoas" onSubmit={(ev) => {
+      ev.preventDefault();
+      if (!tentar()) return;
+      if (agir((s) => recusarCandidatos(s, escolhidos, motivo), n === 1 ? '1 pessoa recebeu o aviso.' : `${n} pessoas receberam o aviso.`)) { concluir(); sair(); focarEm('candidatos'); }
+    }}>
+      <ResumoErros erros={erros} vez={vez} />
+      <fieldset className="opcoes"><legend>Quem você quer recusar?</legend>
+        <div>{candidatos.map((c, i) => <label key={c.id}><input type="checkbox" id={`recusar-${i}`} autoFocus={i === 0} checked={escolhidos.includes(c.id)} onChange={(ev) => setMarcados(ev.target.checked ? [...escolhidos, c.id] : escolhidos.filter((x) => x !== c.id))} />
+          <span><strong>{nomeCurto(acharEstudante(estado, c.estudanteId))}</strong><small>{projetoEnviado(estado, c).titulo}</small></span></label>)}</div>
+        <button type="button" className="texto" onClick={() => setMarcados(todos ? [] : candidatos.map((c) => c.id))}>{todos ? 'Desmarcar todos' : 'Marcar todos'}</button>
+        {erros['recusar-0'] && <p className="erro">{erros['recusar-0']}</p>}</fieldset>
+      <Opcoes legenda="Motivo para todas" nome="motivo-varios" dica="Cada pessoa recebe o próprio aviso agora, com este motivo." opcoes={MOTIVOS_RECUSA.map((m) => [m, m])} valor={motivo} mudar={setMotivo} erro={erros['motivo-varios']} />
+      <Recado tom="alerta"><strong>Esta decisão é definitiva.</strong> Depois de recusar, você não poderá escolher essas pessoas nesta tarefa.</Recado>
+      <p className="acoes"><button className="botao perigo">{n === 0 ? 'Enviar recusas' : `Recusar ${plural(n, 'pessoa', 'pessoas')}`}</button><button type="button" className="botao secundario" onClick={() => { fechar(); sair(); }}>Cancelar</button></p>
+    </form>
   );
 }
 
@@ -84,23 +133,30 @@ export function Candidatos() {
   if (!t || !dona) return <NaoEncontrado oque="Tarefa não encontrada" />;
   const todos = recebidas(estado, t.id);
   const k = combinadoAtivo(estado, t.id);
+  const emAnalise = todos.filter(ativa);
+  const recebendo = recebeCandidaturas(estado, t);
   return (
     <>
       <Titulo aba={t.titulo} apoio={<Link to={`/tarefas/${t.id}`}>Ver como o estudante vê</Link>}>{t.titulo}</Titulo>
       <Numeros t={t} tamanho="ficha" />
-      {k && <Recado>{k.status === 'confirmado' ? 'O combinado está fechado e o contato foi liberado.' : 'Há um combinado esperando confirmação. Os outros candidatos continuam em análise até os dois lados confirmarem.'} <Link to={`/combinado/${k.id}`}>Ver combinado</Link></Recado>}
+      {k && (k.status === 'pendente' && k.startupEm === undefined
+        ? <Recado tom="alerta"><p><strong>Falta você confirmar até {dataHora(limiteConfirmacao(k))}.</strong> Sem as duas confirmações, o combinado é desfeito. Os outros candidatos continuam em análise até lá.</p><p><Link className="botao" to={`/combinado/${k.id}`}>Confirmar combinado</Link></p></Recado>
+        : <Recado>{k.status === 'confirmado' ? 'O combinado está fechado e o contato foi liberado.' : `Você já confirmou. Falta ${nomeEscolhido(estado, k)} confirmar até ${dataHora(limiteConfirmacao(k))}. Os outros candidatos continuam em análise até lá.`} <Link to={`/combinado/${k.id}`}>Ver combinado</Link></Recado>)}
       {t.status === 'encerrada' && <Recado tom="alerta">{t.motivoEncerramento === 'startup' ? 'Você encerrou esta tarefa.' : 'O prazo de escolha acabou e a tarefa foi encerrada.'} {todos.length > 0 ? 'Todas as pessoas que se candidataram receberam o aviso.' : 'Ninguém tinha se candidatado.'}</Recado>}
-      <section aria-labelledby="candidatos"><h2 id="candidatos">Candidatos</h2>
+      <section aria-labelledby="candidatos"><h2 id="candidatos" tabIndex={-1}>Candidatos</h2>
         {t.status === 'aberta' && <div className="barra-limite">
           <p><strong>{t.limite === null ? plural(todos.length, 'candidatura recebida', 'candidaturas recebidas') : `${todos.length} de ${t.limite} candidaturas`}</strong><br />Só você vê esta contagem. Escolha até {data(limiteEscolha(t))}.</p>
           <div className="campo"><label htmlFor="limite">Limite</label><select id="limite" value={t.limite ?? ''} onChange={(ev) => agir((s) => mudarLimite(s, t.id, ev.target.value ? Number(ev.target.value) : null), 'Limite atualizado.')}>
             {[5, 10, 20].map((n) => <option key={n} value={n} disabled={n < todos.length}>{n} candidaturas</option>)}<option value="">Sem limite</option></select></div>
         </div>}
-        {t.status === 'aberta' && todos.length > 0 && !recebeCandidaturas(estado, t) && <Recado>O limite foi atingido e a tarefa parou de receber candidaturas. Aumente o limite se quiser ver mais gente.</Recado>}
+        {t.status === 'aberta' && emAnalise.length > 0 && !recebendo && <Recado>O limite foi atingido e a tarefa parou de receber candidaturas. Aumente o limite se quiser ver mais gente.</Recado>}
+        {t.status === 'aberta' && todos.length > 0 && emAnalise.length === 0 && <Recado><strong>Não há mais ninguém em análise.</strong> {recebendo
+          ? `A tarefa continua na lista e pode receber gente nova até ${data(limiteEscolha(t))}. Se não precisar mais dela, encerre no fim da página.`
+          : 'O limite foi atingido, então ninguém novo pode se candidatar. Aumente o limite para receber mais gente ou encerre a tarefa no fim da página.'}</Recado>}
         {todos.length === 0 ? (t.status === 'aberta'
           ? <Vazio titulo="Ainda sem candidatos"><p>A tarefa está na lista e você recebe um aviso a cada candidatura. Se ninguém aparecer até {data(limiteEscolha(t))}, ela é encerrada.</p></Vazio>
           : <Vazio titulo="Nenhuma candidatura"><p>A tarefa saiu da lista e não recebe mais candidaturas. Se ainda precisar dela, publique outra parecida.</p></Vazio>)
-          : <><p className="nota">Por ordem de chegada, sem ranking. Nome completo e contato aparecem após as duas confirmações.</p><ol className="candidatos">{todos.map((c) => <Candidato key={c.id} c={c} t={t} />)}</ol></>}
+          : <><p className="nota">Por ordem de chegada, sem ranking. Nome completo e contato aparecem após as duas confirmações.</p>{t.status === 'aberta' && emAnalise.length > 1 && <RecusarVarios candidatos={emAnalise} />}<ol className="candidatos">{todos.map((c) => <Candidato key={c.id} c={c} t={t} />)}</ol></>}
       </section>
       <section className="encerrar" aria-labelledby="mudar"><h2 id="mudar">Mudar ou encerrar</h2>
         <p>Uma tarefa publicada não pode ser editada, porque os candidatos já leram as condições. Para mudar algo, publique outra parecida{t.status === 'aberta' && ' e encerre esta'}.</p>
@@ -115,7 +171,7 @@ export function PerfilStartup() {
   const { startup: x } = useSessao();
   if (!x) return <PrecisaEntrar papel="startup" />;
   return (
-    <div className="estreito"><Titulo aba="Perfil da startup" apoio="O estudante vê nome, o que a startup faz, site e responsável antes de se candidatar. Não há selo, porque a In Pulse não verifica empresas.">Perfil da {x.nome}</Titulo>
+    <div className="estreito"><div className="titulo-acao"><Titulo aba="Perfil da startup" apoio="O estudante vê nome, o que a startup faz, site e responsável antes de se candidatar. Não há selo, porque a In Pulse não verifica empresas.">Perfil da {x.nome}</Titulo><Sair /></div>
       <FormStartup key={x.id} id={x.id} inicial={x} botao="Salvar perfil" enviar={(d) => agir((s) => ({ ...s, startups: s.startups.map((y) => (y.id === x.id ? { ...y, ...d } : y)) }), 'Perfil salvo.')} /></div>
   );
 }

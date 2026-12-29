@@ -1,12 +1,13 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { AREAS } from '../dominio/catalogo';
-import { acharStartup, acharTarefa, filtrar, horasPorSemana, impedimento, recebeCandidaturas, type Area2 } from '../dominio/regras';
+import { acharStartup, acharTarefa, contemBusca, filtrar, horasPorSemana, impedimento, recebeCandidaturas, tarefasSalvas, type Area2 } from '../dominio/regras';
 import { plural } from '../dominio/texto';
 import type { Tarefa } from '../dominio/tipos';
+import { chaveCandidatura, lerRascunho } from '../rascunho';
 import { useLoja, useSessao } from '../loja';
-import { FichaCompleta, LinhaTarefa, NaoEncontrado, QuemPublica, Recado, Sinais, Titulo, Vazio, aoTopo } from '../ui';
+import { Campo, FichaCompleta, LinhaTarefa, NaoEncontrado, QuemPublica, Recado, Salvar, Sinais, Titulo, Vazio, aoTopo, focarEm } from '../ui';
 
 /** A volta do detalhe para a lista mantém os filtros. */
 const FILTROS = 'in-pulse-filtros';
@@ -14,21 +15,38 @@ const filtrosUsados = () => { try { return sessionStorage.getItem(FILTROS) ?? ''
 
 export function ListaTarefas() {
   const { estado } = useLoja();
+  const { estudante } = useSessao();
+  const { key } = useLocation();
+  const chegada = useNavigationType();
   const [busca, setBusca] = useSearchParams();
   const consulta = busca.toString();
   useEffect(() => { try { sessionStorage.setItem(FILTROS, consulta); } catch { /* segue sem guardar */ } }, [consulta]);
   const area = (busca.get('area') ?? 'todas') as Area2;
   const horas = Number(busca.get('horas')) || null;
   const ordem = busca.get('ordem') ?? '';
-  const tarefas = filtrar(estado, area, horas);
+  // O texto fica aqui, e o endereço o acompanha: assim a digitação não perde letras.
+  const [texto, setTexto] = useState(busca.get('busca') ?? '');
+  useEffect(() => { if (chegada !== 'REPLACE') setTexto(busca.get('busca') ?? ''); }, [key]);
+  const salvas = estudante ? tarefasSalvas(estado, estudante) : [];
+  const soSalvas = !!estudante && busca.get('salvas') === '1';
+  const cabe = (t: Tarefa) => (area === 'todas' || t.area === area) && (horas === null || horasPorSemana(t) <= horas);
+  const tarefas = (soSalvas ? salvas.filter(cabe) : filtrar(estado, area, horas)).filter((t) => contemBusca(estado, t, texto));
   const aberta = (t: Tarefa) => Number(recebeCandidaturas(estado, t));
   if (ordem) tarefas.sort((a, b) => aberta(b) - aberta(a) || (ordem === 'valor' ? b.valor - a.valor : a.horas - b.horas));
-  const filtrado = area !== 'todas' || horas !== null;
+  const filtrado = area !== 'todas' || horas !== null || !!texto.trim();
+  const usados = Number(area !== 'todas') + Number(horas !== null) + Number(!!ordem);
+  const [aberto, setAberto] = useState(false);
+  const limparTudo = () => { setTexto(''); setBusca({}, { replace: true }); };
   const mudar = (chave: string, valor: string) => setBusca((b) => { if (valor) b.set(chave, valor); else b.delete(chave); return b; }, { replace: true });
   return (
     <>
       <Titulo aba="Tarefas">Tarefas</Titulo>
-      <div className="filtros">
+      <form role="search" className="busca" onSubmit={(e) => { e.preventDefault(); focarEm('contagem'); }}>
+        <Campo id="busca" rotulo="Buscar tarefa">{(p) => <input {...p} type="search" enterKeyHint="search" maxLength={60} placeholder="Ex.: e-mails, tela, planilha" value={texto} onChange={(e) => { setTexto(e.target.value); mudar('busca', e.target.value.trim()); }} />}</Campo>
+        <button type="button" className="botao secundario so-celular" aria-expanded={aberto} aria-controls="filtros" onClick={() => setAberto(!aberto)}>Filtros{usados > 0 && ` (${usados})`}</button>
+        {estudante && <label className="caixa"><input type="checkbox" checked={soSalvas} onChange={(e) => mudar('salvas', e.target.checked ? '1' : '')} /><span>Só salvas ({salvas.length})</span></label>}
+      </form>
+      <div className="filtros" id="filtros" data-aberto={aberto || undefined}>
         <fieldset className="segmentos"><legend>Área</legend><div>
           {([['todas', 'Todas'], ...Object.entries(AREAS)] as [Area2, string][]).map(([v, nome]) => (
             <label key={v}><input type="radio" name="area" checked={area === v} onChange={() => mudar('area', v === 'todas' ? '' : v)} /><span>{nome}</span></label>
@@ -43,10 +61,13 @@ export function ListaTarefas() {
             <option value="">Mais recentes</option><option value="valor">Maior valor</option><option value="horas">Menos horas</option>
           </select></div>
       </div>
-      <p className="contagem" role="status">{tarefas.length === 0 ? 'Nenhuma tarefa' : plural(tarefas.length, 'tarefa', 'tarefas')}</p>
-      {tarefas.length > 0 ? <ul className="lista-tarefas">{tarefas.map((t) => <LinhaTarefa key={t.id} t={t} />)}</ul>
-        : filtrado && !estado.listaVazia
-          ? <Vazio titulo="Nenhuma tarefa cabe nesses filtros"><p>Aumente as horas da semana ou veja todas as áreas.</p><button type="button" className="botao" onClick={() => { setBusca({}, { replace: true }); aoTopo(); }}>Limpar filtros</button></Vazio>
+      <p className="contagem" id="contagem" tabIndex={-1} role="status">{tarefas.length === 0 ? 'Nenhuma tarefa' : plural(tarefas.length, 'tarefa', 'tarefas')}</p>
+      {(filtrado || !!ordem) && tarefas.length > 0 && <button type="button" className="texto limpar" onClick={() => { limparTudo(); focarEm('contagem'); }}>Limpar busca e filtros</button>}
+      {tarefas.length > 0 ? <ul className="lista-tarefas">{tarefas.map((t) => <LinhaTarefa key={t.id} t={t} aoSalvar={soSalvas ? () => focarEm('contagem') : undefined} />)}</ul>
+        : soSalvas && salvas.length === 0
+          ? <Vazio titulo="Você ainda não salvou tarefas"><p>Use “Salvar” em uma tarefa para comparar depois. Só você vê esta lista.</p><button type="button" className="botao" onClick={() => { mudar('salvas', ''); aoTopo(); }}>Ver todas as tarefas</button></Vazio>
+        : filtrado && (soSalvas || !estado.listaVazia)
+          ? <Vazio titulo={texto.trim() ? `Nada encontrado para “${texto.trim()}”` : 'Nenhuma tarefa cabe nesses filtros'}><p>{texto.trim() ? 'Tente uma palavra mais curta, ou limpe a busca e os filtros.' : 'Aumente as horas da semana ou veja todas as áreas.'}</p><button type="button" className="botao" onClick={() => { limparTudo(); aoTopo(); }}>{texto.trim() ? 'Limpar busca e filtros' : 'Limpar filtros'}</button></Vazio>
           : <Vazio titulo="Nenhuma tarefa disponível agora"><p>Enquanto isso, deixe seu perfil e um projeto prontos. A candidatura fica mais rápida quando surgir uma tarefa.</p><Link className="botao" to="/perfil">Montar perfil</Link></Vazio>}
     </>
   );
@@ -69,7 +90,8 @@ export function DetalheTarefa() {
           {startup ? (startup.id === t.startupId ? <Link className="botao" to={`/startup/tarefas/${t.id}`}>Ver candidatos</Link> : <p className="nota">Para se candidatar, entre como estudante.</p>)
             : minha ? <><p>{minha.status === 'retirada' ? 'Você retirou sua candidatura a esta tarefa.' : 'Você já se candidatou.'}</p><Link className="botao secundario" to="/candidaturas">Ver candidatura</Link></>
               : barrado || !recebeCandidaturas(estado, t) ? <Recado tom="alerta">As candidaturas desta tarefa estão encerradas. <Link to={lista}>Ver outras tarefas</Link></Recado>
-                : <Link className="botao" to={estudante ? destino : `/entrar?papel=estudante&voltar=${encodeURIComponent(destino)}`}>Candidatar-se</Link>}
+                : <Link className="botao" to={estudante ? destino : `/entrar?papel=estudante&voltar=${encodeURIComponent(destino)}`}>{estudante && lerRascunho(chaveCandidatura(t.id, estudante.id)) ? 'Continuar candidatura' : 'Candidatar-se'}</Link>}
+          <Salvar t={t} />
           <p className="nota">O pagamento é feito direto pela startup. A In Pulse não garante valores.</p>
         </>
   );

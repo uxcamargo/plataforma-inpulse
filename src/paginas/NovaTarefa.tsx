@@ -1,23 +1,33 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AREAS, EXPLICA_PORTFOLIO, TIPOS, USO_PORTFOLIO, faixaDeValor, reconhecerTipo, sugerir, tipoPorId, trocarTipo } from '../dominio/catalogo';
+import { AREAS, EXPLICA_PORTFOLIO, TIPOS, USO_PORTFOLIO, faixaDeValor, foraDaFaixa, reconhecerTipos, sugerir, tipoPorId, trocarTipo, type TipoEntrega } from '../dominio/catalogo';
 import { publicar, validarTarefa, type ErrosTarefa } from '../dominio/regras';
-import { citaAcessoSensivel, lerReais, reais } from '../dominio/texto';
+import { citaAcessoSensivel, lerReais, plural, reais } from '../dominio/texto';
 import type { Area, CamposTarefa, Pagamento, Tarefa, UsoPortfolio } from '../dominio/tipos';
+import { guardarRascunho, lerRascunho as ler } from '../rascunho';
 import { useLoja, useSessao } from '../loja';
-import { Campo, ConfirmarAcao, FichaCompleta, Opcoes, PrecisaEntrar, Recado, ResumoErros, Titulo, aoTopo, useErros } from '../ui';
+import { Campo, ConfirmarAcao, FichaCompleta, Opcoes, PrecisaEntrar, Recado, ResumoErros, Titulo, aoTopo, useErros, usePainel } from '../ui';
 
-const RASCUNHO = 'in-pulse-rascunho';
+const chave = (dono: string) => `tarefa:${dono}`;
 interface Rascunho { dono: string; problema: string; campos: CamposTarefa | null; reconhecido: boolean; noProblema?: boolean }
-const lerRascunho = (dono: string): Rascunho => {
-  try { const r = JSON.parse(sessionStorage.getItem(RASCUNHO) ?? 'null') as Rascunho | null; if (r?.dono === dono) return r; } catch { /* ignora */ }
-  return vazio(dono);
-};
-export const temRascunho = (dono: string) => { const r = lerRascunho(dono); return !!(r.problema.trim() || r.campos); };
+const lerRascunho = (dono: string) => ler<Rascunho>(chave(dono)) ?? vazio(dono);
+const comecado = (r: Rascunho) => !!(r.problema.trim() || r.campos);
+export const temRascunho = (dono: string) => comecado(lerRascunho(dono));
+/** Para "Minhas tarefas" mostrar o que ficou pela metade. */
+export function resumoRascunho(dono: string) {
+  const r = lerRascunho(dono);
+  if (!comecado(r)) return null;
+  const partes = r.campos && lerPartes(r.campos);
+  const texto = r.campos?.titulo.trim() || r.problema.trim();
+  return {
+    titulo: texto.length > 80 ? `${texto.slice(0, 78).trimEnd()}…` : texto, campos: r.campos,
+    situacao: partes ? `Rascunho, ${partes.filter((p) => !p.falta).length} de ${partes.length} partes prontas` : 'Rascunho, falta montar a sugestão',
+  };
+}
 export function copiarParaRascunho(dono: string, t: Tarefa) {
   const { id: _i, startupId: _s, publicadaEm: _p, status: _t, motivoEncerramento: _m, ...campos } = t;
   const r: Rascunho = { dono, problema: t.problema, campos: { ...campos, ...(t.area === 'dev' ? { semAcesso: false } : {}) }, reconhecido: false };
-  try { sessionStorage.setItem(RASCUNHO, JSON.stringify(r)); } catch { /* segue sem rascunho */ }
+  guardarRascunho(chave(dono), r);
 }
 const numero = (v: string) => (v === '' ? NaN : Number(v));
 
@@ -38,10 +48,14 @@ const PARTES: [string, (keyof ErrosTarefa)[]][] = [
   ['Combinados', ['revisoes', 'portfolio']], ['Isolamento', ['isolamento', 'semAcesso']],
 ];
 
+function lerPartes(c: CamposTarefa) {
+  const erros = validarTarefa(c);
+  return PARTES.filter(([nome]) => nome !== 'Isolamento' || c.area === 'dev').map(([nome, campos]) => ({ nome, falta: campos.find((k) => erros[k]) }));
+}
+
 /** Acompanha a rolagem: o formulário é longo, e quem revisa precisa saber o que falta. */
 function Progresso({ c }: { c: CamposTarefa }) {
-  const erros = validarTarefa(c);
-  const partes = PARTES.filter(([nome]) => nome !== 'Isolamento' || c.area === 'dev').map(([nome, campos]) => ({ nome, falta: campos.find((k) => erros[k]) }));
+  const partes = lerPartes(c);
   const falta = partes.find((p) => p.falta);
   const prontas = partes.filter((p) => !p.falta).length;
   return (
@@ -64,9 +78,16 @@ function Editor({ dono }: { dono: string }) {
   const [r, setR] = useState(() => lerRascunho(dono));
   const [erroProblema, setErroProblema] = useState('');
   const [manual, setManual] = useState(false);
+  const [provaveis, setProvaveis] = useState<TipoEntrega[]>([]);
   const { erros: todos, vez, tentar, limpar } = useErros(() => (r.campos ? validarTarefa(r.campos) as Record<string, string> : {}));
   const erros: ErrosTarefa = todos;
-  useEffect(() => { try { sessionStorage.setItem(RASCUNHO, JSON.stringify(r)); } catch { /* segue sem rascunho */ } }, [r]);
+  const conferir = usePainel();
+  const pergunta = useRef<HTMLParagraphElement>(null);
+  const { concluir } = conferir;
+  useEffect(() => { if (conferir.aberto) { pergunta.current?.focus({ preventScroll: true }); pergunta.current?.scrollIntoView({ block: 'center' }); } }, [conferir.aberto]);
+  // Mudou algum campo: a conferência recomeça.
+  useEffect(() => concluir(), [r]);
+  useEffect(() => guardarRascunho(chave(dono), comecado(r) ? r : null), [dono, r]);
   const descartar = <ConfirmarAcao rotulo="Descartar rascunho" pergunta="Descartar esta tarefa? Tudo o que você escreveu nela será apagado." confirmar="Descartar" voltar="Continuar editando"
     agir={() => { setR(vazio(dono)); limpar(); setErroProblema(''); setManual(false); dizer('Rascunho descartado.'); aoTopo(); }} />;
 
@@ -75,6 +96,9 @@ function Editor({ dono }: { dono: string }) {
     setR({ ...r, campos: r.campos ? trocarTipo({ ...r.campos, problema }, tipoPorId(id)) : sugerir(tipoPorId(id), problema), reconhecido, noProblema: false });
     limpar(); setManual(false);
   };
+
+  const escolha = (t: TipoEntrega) => <button type="button" className="botao secundario" onClick={() => { usarTipo(t.id, false); aoTopo(); }}>{t.nome}</button>;
+  const todosOsTipos = <div className="tipos">{(Object.keys(AREAS) as Area[]).map((a) => <div key={a}><h3>{AREAS[a]}</h3><ul>{TIPOS.filter((t) => t.area === a).map((t) => <li key={t.id}>{escolha(t)}</li>)}</ul></div>)}</div>;
 
   if (!r.campos || r.noProblema) return (
     <div className="estreito">
@@ -85,24 +109,34 @@ function Editor({ dono }: { dono: string }) {
         setErroProblema('');
         // O tipo só é procurado de novo se o texto mudou e a pessoa não o escolheu à mão.
         const manter = r.campos && (!r.reconhecido || r.problema.trim() === r.campos.problema.trim());
-        const tipo = manter ? null : reconhecerTipo(r.problema);
+        const achados = manter ? [] : reconhecerTipos(r.problema);
+        const tipo = achados.length === 1 ? achados[0] : null;
+        const duvida = achados.length > 1 && !achados.some((t) => t.id === r.campos?.tipoId);
         if (tipo) { usarTipo(tipo.id, true); aoTopo(); }
-        else if (r.campos) { setR({ ...r, campos: { ...r.campos, problema: r.problema.trim() }, noProblema: false }); aoTopo(); }
-        else { setManual(true); requestAnimationFrame(() => { const h = document.getElementById('tipos'); h?.focus({ preventScroll: true }); h?.scrollIntoView({ block: 'start' }); }); }
+        else if (r.campos && !duvida) { setR({ ...r, campos: { ...r.campos, problema: r.problema.trim() }, noProblema: false }); aoTopo(); }
+        else { setProvaveis(achados); setManual(true); requestAnimationFrame(() => { const h = document.getElementById('tipos'); h?.focus({ preventScroll: true }); h?.scrollIntoView({ block: 'start' }); }); }
       }}>
         <Campo id="problema" rotulo="O problema" dica="O que precisa ser feito, para quem e o que já existe." erro={erroProblema}>{(p) => <textarea {...p} rows={6} maxLength={800} placeholder="Ex.: quem testa nosso sistema some depois de 14 dias. Queria uns e-mails para lembrar essas pessoas de assinar." value={r.problema} onChange={(v) => { setR({ ...r, problema: v.target.value }); setManual(false); }} />}</Campo>
         {r.campos && <p>O que você já ajustou na tarefa está guardado.</p>}
         <button className="botao">{r.campos ? 'Voltar à revisão' : 'Montar sugestão'}</button>
       </form>
       {(r.campos || r.problema.trim()) && descartar}
-      <div role="status">{manual && <section aria-labelledby="tipos"><h2 id="tipos" tabIndex={-1}>Que tipo de entrega é?</h2><p>Não reconhecemos o tipo pelo texto. Escolha o mais próximo e ajuste depois.</p>
-        <div className="tipos">{(Object.keys(AREAS) as Area[]).map((a) => <div key={a}><h3>{AREAS[a]}</h3><ul>{TIPOS.filter((t) => t.area === a).map((t) => <li key={t.id}><button type="button" className="botao secundario" onClick={() => { usarTipo(t.id, false); aoTopo(); }}>{t.nome}</button></li>)}</ul></div>)}</div></section>}</div>
+      <div role="status">{manual && <section aria-labelledby="tipos"><h2 id="tipos" tabIndex={-1}>Que tipo de entrega é?</h2>{provaveis.length > 0
+        ? <><p>Seu texto combina com mais de um tipo. Escolha o que você quer receber pronto.</p>
+          <ul className="provaveis">{provaveis.map((t) => <li key={t.id}>{escolha(t)}</li>)}</ul>
+          <details><summary>Ver todos os tipos</summary>{todosOsTipos}</details></>
+        : <><p>Não reconhecemos o tipo pelo texto. Escolha o mais próximo e ajuste depois.</p>{todosOsTipos}</>}</section>}</div>
     </div>
   );
 
   const c = r.campos;
   const muda = (parte: Partial<CamposTarefa>) => setR({ ...r, campos: { ...c, ...parte } });
+  const publicarAgora = () => {
+    let id = '';
+    if (agir((s) => { const x = publicar(s, dono, c); id = x.id; return x.estado; }, 'Tarefa publicada.')) { guardarRascunho(chave(dono), null); navegar(`/startup/tarefas/${id}`); }
+  };
   const [min, max] = faixaDeValor(c.area, c.horas || 0);
+  const fora = foraDaFaixa(c.area, c.horas, c.valor);
   const pagamento = (tipo: Pagamento['tipo']) => muda({ pagamento: tipo === 'dias' ? { tipo, dias: 15 } : { tipo } });
   return (
     <div className="duas-colunas">
@@ -112,9 +146,7 @@ function Editor({ dono }: { dono: string }) {
         <Progresso c={c} />
         <form noValidate className="editor" onSubmit={(ev) => {
           ev.preventDefault();
-          if (!tentar()) return;
-          let id = '';
-          if (agir((s) => { const x = publicar(s, dono, c); id = x.id; return x.estado; }, 'Tarefa publicada.')) { sessionStorage.removeItem(RASCUNHO); navegar(`/startup/tarefas/${id}`); }
+          if (tentar()) conferir.abrir();
         }}>
           <ResumoErros vez={vez} erros={Object.fromEntries(Object.entries(todos).map(([k, v]) => [IDS[k] ?? k, v]))} />
           <Campo id="tipoId" rotulo="Tipo de entrega" dica="Ao trocar, o que você já editou é mantido e o resto segue o novo tipo.">{(p) => <select {...p} value={c.tipoId} onChange={(v) => { usarTipo(v.target.value, false); dizer('Tipo trocado. O que você editou foi mantido.'); }}>{(Object.keys(AREAS) as Area[]).map((a) => <optgroup key={a} label={AREAS[a]}>{TIPOS.filter((t) => t.area === a).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}</optgroup>)}</select>}</Campo>
@@ -131,8 +163,9 @@ function Editor({ dono }: { dono: string }) {
             <Campo id="prazoDias" rotulo="Prazo em dias" dica="Até 30." erro={erros.prazoDias}>{(p) => <input {...p} type="number" inputMode="numeric" min={1} max={30} value={mostra(c.prazoDias)} onChange={(v) => muda({ prazoDias: numero(v.target.value) })} />}</Campo>
             <Campo id="valor" rotulo="Valor em reais" dica="Pela tarefa toda." erro={erros.valor}>{(p) => <EntradaValor {...p} valor={c.valor} mudar={(valor) => muda({ valor })} />}</Campo>
           </div>
-          {c.horas > 0 && <div role="status">{c.valor > 0 && c.valor < min
+          {Number.isInteger(c.horas) && c.horas >= 2 && c.horas <= 40 && <div role="status">{fora === 'baixo'
             ? <Recado tom="alerta">Para {c.horas} horas, a faixa sugerida é de {reais(min)} a {reais(max)}. Você pode publicar abaixo dela, mas menos gente deve se candidatar.</Recado>
+            : fora === 'alto' ? <Recado tom="alerta">{reais(c.valor)} é bem mais que a faixa sugerida para {c.horas} horas, de {reais(min)} a {reais(max)}. Confira se não há um zero a mais.</Recado>
             : <p className="faixa">Faixa sugerida para {c.horas} horas: <strong>{reais(min)} a {reais(max)}</strong> (valores fictícios).</p>}</div>}
           <Opcoes legenda="Quando você paga" nome="pagamento" dica="O pagamento é feito por você, fora da In Pulse." opcoes={[['entrega', 'Na entrega'], ['metade', 'Metade antes, metade na entrega'], ['dias', 'Alguns dias após a entrega']]} valor={c.pagamento.tipo} mudar={pagamento} />
           {c.pagamento.tipo === 'dias' && <Campo id="pagamento-dias" rotulo="Dias até o pagamento" erro={erros.pagamentoDias}>{(p) => <input {...p} className="curto" type="number" inputMode="numeric" min={1} max={60} value={mostra(c.pagamento.tipo === 'dias' ? c.pagamento.dias : NaN)} onChange={(v) => muda({ pagamento: { tipo: 'dias', dias: numero(v.target.value) } })} />}</Campo>}
@@ -149,7 +182,11 @@ function Editor({ dono }: { dono: string }) {
           <Opcoes legenda="Quantas você quer receber?" nome="limite" dica="Só você vê este limite, e pode aumentar depois." opcoes={[['5', '5'], ['10', '10'], ['20', '20'], ['sem', 'Sem limite']]} valor={c.limite === null ? 'sem' : String(c.limite)} mudar={(v) => muda({ limite: v === 'sem' ? null : Number(v) })} />
           <details className="previa so-pequena"><summary>Ver como o estudante vê</summary><h3>{c.titulo || 'Sem título'}</h3><FichaCompleta t={c} /></details>
           <Recado><strong>Depois de publicar, a tarefa não pode ser editada.</strong> Você tem 7 dias para escolher, e todas as pessoas recebem resposta.</Recado>
-          <p className="acoes"><button className="botao">Publicar tarefa</button><button type="button" className="botao secundario" onClick={() => { setR({ ...r, noProblema: true }); limpar(); aoTopo(); }}>Voltar ao problema</button></p>
+          {conferir.aberto ? <div className="confirmar" onKeyDown={conferir.aoTeclar}>
+            <p ref={pergunta} tabIndex={-1}>Publicar por {reais(c.valor)}, com {plural(c.horas, 'hora', 'horas')} de trabalho e prazo de {plural(c.prazoDias, 'dia', 'dias')}? Não dá para editar depois.{fora && <> <strong>O valor está {fora === 'alto' ? 'bem acima' : 'abaixo'} da faixa sugerida, de {reais(min)} a {reais(max)}.</strong></>}</p>
+            <p className="acoes"><button type="button" className="botao" onClick={publicarAgora}>Sim, publicar</button><button type="button" className="botao secundario" onClick={conferir.fechar}>Revisar mais</button></p>
+          </div>
+            : <p className="acoes"><button ref={conferir.botao} className="botao">Publicar tarefa</button><button type="button" className="botao secundario" onClick={() => { setR({ ...r, noProblema: true }); limpar(); aoTopo(); }}>Voltar ao problema</button></p>}
           {descartar}
         </form>
       </div>

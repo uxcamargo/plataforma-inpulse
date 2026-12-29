@@ -1,11 +1,11 @@
-import { AlertTriangle, BadgeCheck, Info } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Bookmark, Info } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AREAS, EXPLICA_PORTFOLIO, USO_PORTFOLIO, descreverPagamento } from './dominio/catalogo';
-import { acharStartup, horasPorSemana, recebeCandidaturas, respostaAte } from './dominio/regras';
+import { acharStartup, alternarSalva, horasPorSemana, recebeCandidaturas, respostaAte } from './dominio/regras';
 import { data, haQuantoTempo, plural } from './dominio/texto';
 import type { CamposTarefa, Papel, Startup, Tarefa } from './dominio/tipos';
-import { useLoja } from './loja';
+import { useLoja, useSessao } from './loja';
 
 /** Depois de uma ação que troca o conteúdo, leva o foco do teclado ao resultado. */
 export const focarEm = (id: string) => { requestAnimationFrame(() => document.getElementById(id)?.focus()); };
@@ -63,7 +63,16 @@ export function Sinais({ t }: { t: Tarefa }) {
   );
 }
 
-export function LinhaTarefa({ t, nivel: H = 'h2' }: { t: Tarefa; nivel?: 'h2' | 'h3' }) {
+/** Só para quem entrou como estudante. `aoMudar` cuida do foco quando a linha some da lista. */
+export function Salvar({ t, aoMudar }: { t: Tarefa; aoMudar?: () => void }) {
+  const { agir } = useLoja();
+  const { estudante: e } = useSessao();
+  if (!e) return null;
+  const salva = !!e.salvas?.includes(t.id);
+  return <button type="button" className="texto com-icone salvar" aria-pressed={salva} aria-label={`${salva ? 'Salva' : 'Salvar'}: ${t.titulo}`} onClick={() => { if (agir((s) => alternarSalva(s, e.id, t.id), salva ? 'Tarefa retirada das salvas.' : 'Tarefa salva. Veja em Tarefas, no filtro “Só salvas”.')) aoMudar?.(); }}><Bookmark aria-hidden size={18} fill={salva ? 'currentColor' : 'none'} />{salva ? 'Salva' : 'Salvar'}</button>;
+}
+
+export function LinhaTarefa({ t, nivel: H = 'h2', aoSalvar }: { t: Tarefa; nivel?: 'h2' | 'h3'; aoSalvar?: () => void }) {
   const { estado } = useLoja();
   return (
     <li className="linha-tarefa" data-fechada={!recebeCandidaturas(estado, t) || undefined}>
@@ -73,6 +82,7 @@ export function LinhaTarefa({ t, nivel: H = 'h2' }: { t: Tarefa; nivel?: 'h2' | 
         <p>{t.entrega}</p>
         <p className="linha-condicoes"><PorSemana t={t} /><span>{plural(t.revisoes, 'revisão', 'revisões')}</span><UsoPortfolio uso={t.portfolio} /></p>
         <Sinais t={t} />
+        <Salvar t={t} aoMudar={aoSalvar} />
       </div>
       <Numeros t={t} />
     </li>
@@ -100,9 +110,9 @@ export function FichaCompleta({ t, acao }: { t: CamposTarefa; acao?: ReactNode }
   );
 }
 
-/** Para a candidatura: os números e o que precisa ser entregue, sem sair do formulário. */
+/** Para a candidatura: os números, o problema e o que precisa ser entregue, sem sair do formulário. */
 export const FichaEntrega = ({ t }: { t: CamposTarefa }) => (
-  <div className="ficha"><Numeros t={t} tamanho="ficha" /><dl className="ficha-campos"><Entrega t={t} /></dl></div>
+  <div className="ficha"><Numeros t={t} tamanho="ficha" /><dl className="ficha-campos"><div className="largo"><dt>O problema</dt><dd>{t.problema}</dd></div><Entrega t={t} /></dl></div>
 );
 
 /** Pede confirmação no próprio lugar antes de uma ação sem volta. Com `direto`, age na hora. */
@@ -209,6 +219,12 @@ export function ResumoErros({ erros, vez }: { erros: Erros; vez: number }) {
   );
 }
 
+export function Sair() {
+  const { agir } = useLoja();
+  const navegar = useNavigate();
+  return <button type="button" className="texto" onClick={() => { agir((s) => ({ ...s, sessao: null }), 'Você saiu. Seus dados continuam neste navegador.'); navegar('/'); }}>Sair</button>;
+}
+
 export function PrecisaEntrar({ papel }: { papel: Papel }) {
   const nome = papel === 'startup' ? 'startup' : 'estudante';
   return (
@@ -220,6 +236,6 @@ export function PrecisaEntrar({ papel }: { papel: Papel }) {
   );
 }
 
-export function NaoEncontrado({ oque = 'Página não encontrada' }: { oque?: string }) {
+export function NaoEncontrado({ oque }: { oque: string }) {
   return (<><Titulo aba="Não encontrada">{oque}</Titulo><p>O endereço pode ter mudado ou os dados do protótipo foram reiniciados.</p><p><Link className="botao" to="/tarefas">Ver tarefas</Link></p></>);
 }

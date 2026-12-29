@@ -1,11 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { TIPOS, reconhecerTipo, sugerir, tipoPorId, trocarTipo } from './catalogo';
+import { TIPOS, foraDaFaixa, reconhecerTipos, sugerir, tipoPorId, trocarTipo } from './catalogo';
 import { estadoInicial } from './exemplo';
 import * as r from './regras';
-import { DIA, HORA, emailInstitucional, erroLinkTrabalhos, lerReais, nomeCurto, pareceCitarInstituicao, talvezInstitucional, telefoneValido } from './texto';
+import { DIA, HORA, emailInstitucional, erroLinkTrabalhos, lerReais, nomeCurto, pareceCitarInstituicao, talvezCiteInstituicao, talvezInstitucional, telefoneValido } from './texto';
 
 const base = () => estadoInicial(1_800_000_000_000);
 const c = (s: ReturnType<typeof base>, id: string) => s.candidaturas.find((x) => x.id === id)!;
+
+describe('busca, salvas e recusa em grupo', () => {
+  it('procura todas as palavras sem diferenciar acentos', () => {
+    const s = base();
+    const t = r.acharTarefa(s, 't1')!;
+    expect(r.contemBusca(s, t, 'PAGINA venda')).toBe(true);
+    expect(r.contemBusca(s, t, '  ')).toBe(true);
+    expect(r.contemBusca(s, t, 'página inexistente')).toBe(false);
+  });
+  it('salva, retira e mantém as que encerraram', () => {
+    let s = r.alternarSalva(base(), 'camila', 't3');
+    s = r.encerrarTarefa(s, 't3');
+    expect(r.tarefasSalvas(s, r.acharEstudante(s, 'camila')).map((t) => t.id)).toEqual(['t3']);
+    s = r.alternarSalva(s, 'camila', 't3');
+    expect(r.tarefasSalvas(s, r.acharEstudante(s, 'camila'))).toEqual([]);
+  });
+  it('recusa várias pessoas com um aviso para cada', () => {
+    const s = r.recusarCandidatos(base(), ['c01', 'c02'], 'Outro perfil');
+    expect([c(s, 'c01').status, c(s, 'c02').status]).toEqual(['nao_escolhida', 'nao_escolhida']);
+    for (const para of ['bruna', 'joao']) expect(s.avisos.filter((a) => a.para === para && a.texto.includes('outro perfil'))).toHaveLength(1);
+  });
+  it('editar um projeto não muda o que já foi enviado', () => {
+    let s = base();
+    const antes = r.projetoEnviado(s, c(s, 'c01'));
+    s = r.salvarProjeto(s, 'bruna', { ...antes, titulo: 'Outro título' });
+    s = r.salvarProjeto(s, 'bruna', { ...antes, titulo: 'Mais um título' });
+    expect(r.projetoEnviado(s, c(s, 'c01')).titulo).toBe(antes.titulo);
+    expect(r.acharEstudante(s, 'bruna').projetos.some((p) => p.titulo === 'Mais um título')).toBe(true);
+  });
+});
 
 describe('escolha e combinado', () => {
   it('só avisa os demais depois das duas confirmações', () => {
@@ -109,8 +139,13 @@ describe('criação guiada', () => {
     ['Tenho três entrevistas gravadas para virar estudos de caso', 'estudo-caso'],
     ['Lembrete de consulta por WhatsApp', 'integracao'],
     ['Muita gente larga o cadastro no meio', 'telas'],
-  ])('reconhece "%s"', (texto, id) => expect(reconhecerTipo(texto)?.id).toBe(id));
-  it('devolve nulo quando não reconhece', () => expect(reconhecerTipo('Queria algo bacana')).toBeNull());
+  ])('reconhece "%s"', (texto, id) => expect(reconhecerTipos(texto).map((t) => t.id)).toEqual([id]));
+  it.each([
+    ['Preciso de uma landing para o evento da empresa em março', ['apresentacao', 'pagina-estatica']],
+    ['Quero posts para divulgar o texto do nosso blog', ['pagina-venda', 'estudo-caso', 'pecas']],
+  ])('no empate, devolve todos: "%s"', (texto, ids) => expect(reconhecerTipos(texto).map((t) => t.id)).toEqual(ids));
+  it('ignora palavras que só aparecem em um endereço', () => expect(reconhecerTipos('E-mails para clientes, veja https://www.figma.com/site').map((t) => t.id)).toEqual(['emails']));
+  it('devolve vazio quando não reconhece', () => expect(reconhecerTipos('Queria algo bacana')).toEqual([]));
   it('com a permissão de portfólio escolhida, só falta a confirmação de isolamento', () => {
     for (const t of TIPOS) {
       const erros = Object.keys(r.validarTarefa({ ...sugerir(t, 'Um problema descrito com detalhe suficiente'), portfolio: 'publica' }));
@@ -137,6 +172,20 @@ describe('instituição oculta', () => {
   });
   it.each(['https://www.linkedin.com/in/ana', 'br.linkedin.com/in/ana', 'alunos.escola.edu.br/ana', 'usp.br/ana', 'minhafaculdade.com.br/ana', 'ana@gmail.com', 'javascript:alert(1)', 'meu site'])('recusa o link %s', (l) => expect(erroLinkTrabalhos(l)).toBeTruthy());
   it.each(['', 'github.com/ana', 'https://ana.design', 'behance.net/ana', 'github.com/ana/trabalho-da-faculdade'])('aceita o link "%s"', (l) => expect(erroLinkTrabalhos(l)).toBeNull());
+  it.each(['Estudo na UFC, em Fortaleza', 'sou da uel', 'Curso na UNIR', 'Projeto do IFSP', 'aluna da pucrs'])('barra "%s"', (t) => expect(pareceCitarInstituicao(t)).toBe(true));
+  it.each(['Quero unir texto e imagem', 'Embalagem de uva', 'Comecei a estudar Figma', 'Fiz uma pesquisa na Bahia'])('não barra "%s"', (t) => { expect(pareceCitarInstituicao(t)).toBe(false); expect(talvezCiteInstituicao(t)).toBe(false); });
+  it.each(['Estudo na Belas Artes', 'sou aluno da newton paiva', 'Curso design pela Cruzeiro'])('pede confirmação em "%s"', (t) => expect(talvezCiteInstituicao(t)).toBe(true));
+  it.each(['Estudo na faculdade à noite', 'Trabalho em grupo do curso na área de design'])('não pede confirmação em "%s"', (t) => expect(talvezCiteInstituicao(t)).toBe(false));
+  it.each(['Deixaria a USP do produto clara', 'Mostrar melhor a USP da marca', 'um estudo da concorrência', 'Sou formada em marketing', 'Sou graduanda em Marketing', 'Fiz um curso em vídeo', 'curso em casa', 'estudo em grupo', 'Formado em Ciência da Computação, fiz páginas da Vetria'])('aceita "%s"', (t) => { expect(pareceCitarInstituicao(t)).toBe(false); expect(talvezCiteInstituicao(t)).toBe(false); });
+  it.each(['Estudo na USP', 'USP', 'Curso Design, USP', 'projeto da USP', 'usp'])('ainda barra "%s"', (t) => expect(pareceCitarInstituicao(t)).toBe(true));
+  it.each(['Deixaria a USP mais clara', 'Estudo em Harvard', 'Estudo design, na Belas Artes', 'Fiz um curso na Belas Artes', 'graduação em Design pela Cruzeiro', 'estudante da belas artes'])('ainda pergunta em "%s"', (t) => { expect(pareceCitarInstituicao(t)).toBe(false); expect(talvezCiteInstituicao(t)).toBe(true); });
+  it('explica número quebrado e aponta valor fora da faixa', () => {
+    const t = { ...base().tarefas[0], horas: 2.5, prazoDias: 7.5 };
+    expect(r.validarTarefa(t)).toMatchObject({ horas: 'Use um número inteiro, como 3.', prazoDias: 'Use um número inteiro, como 8.' });
+    expect(r.validarTarefa({ ...t, horas: 50 }).horas).toContain('2 a 40');
+    expect([foraDaFaixa('design', 10, 4000), foraDaFaixa('design', 10, 600), foraDaFaixa('design', 10, 100), foraDaFaixa('design', 50, 9000)]).toEqual(['alto', null, 'baixo', null]);
+  });
+  it('nenhum exemplo levanta dúvida', () => { for (const x of base().candidaturas) expect(pareceCitarInstituicao(x.mensagem) || talvezCiteInstituicao(x.mensagem)).toBe(false); });
   it('a startup vê só primeiro nome e inicial', () => expect(nomeCurto(base().estudantes[0])).toBe('Lucas A.'));
 });
 
@@ -180,6 +229,12 @@ describe('prevenção de erros', () => {
     expect(() => r.salvarConhecimentos(base(), 'camila', ['Redação', 'UFMG'])).toThrow();
     expect(() => r.candidatar(base(), 't1', 'camila', 'pc1', 'Estudo na UFMG')).toThrow(/instituição/);
     for (const e of base().estudantes) for (const x of e.projetos) expect([x.titulo, x.contexto, x.papel, x.link ?? ''].some(pareceCitarInstituicao)).toBe(false);
+  });
+  it('não aceita LinkedIn no link do projeto', () => {
+    const s = base();
+    const p = r.acharEstudante(s, 'camila').projetos[0];
+    expect(() => r.salvarProjeto(s, 'camila', { ...p, link: 'https://linkedin.com/in/camila' })).toThrow('LinkedIn');
+    expect(() => r.salvarProjeto(s, 'camila', { ...p, link: 'https://github.com/camila' })).not.toThrow();
   });
   it('não exclui projeto já enviado em candidatura', () => {
     const s = base();
