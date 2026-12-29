@@ -20,7 +20,7 @@ legend { padding: 0; }
 ul, ol { list-style: none; }
 h1, h2, h3, h4 { line-height: 1.15; text-wrap: balance; font-weight: 750; }
 h1 { font-size: var(--t3); font-stretch: 112%; letter-spacing: -.025em; }
-h1:focus { outline: none; }
+h1:focus, h2:focus, h3:focus, .status:focus { outline: none; }
 h2 { font-size: var(--t2); font-stretch: 106%; letter-spacing: -.012em; }
 h3 { font-size: var(--t1); }
 h4 { font-size: 1rem; }
@@ -234,6 +234,13 @@ form > h2 { padding-top: var(--e4); border-top: 2px solid var(--tinta); margin-t
 .campo .curto { width: 7rem; }
 .erro { color: var(--vermelho); font-weight: 600; font-size: .9rem; margin-top: .4rem; }
 .par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e4); }
+.progresso { position: sticky; top: 0; z-index: 5; margin-block: var(--e5); padding-block: var(--e3); background: var(--papel); border-bottom: 2px solid var(--tinta); }
+.progresso-partes { display: flex; border: 2px solid var(--tinta); }
+.progresso-partes i { flex: 1; height: .75rem; background: var(--branco); transition: background-color var(--estado); }
+.progresso-partes i + i { border-left: 2px solid var(--tinta); }
+.progresso-partes i[data-ok] { background: var(--amarelo); }
+.progresso p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; max-width: none; gap: 0 var(--e4); margin-top: var(--e2); font-weight: 600; }
+.editor :is(input, textarea, select, button, fieldset, label, .recado) { scroll-margin-block: 7rem 2rem; }
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e4); }
 .par .campo, .trio .campo { margin: 0; }
 .opcoes > div { display: flex; flex-wrap: wrap; gap: var(--e2); margin-top: .5rem; }

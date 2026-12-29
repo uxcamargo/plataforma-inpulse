@@ -1,11 +1,35 @@
 import { AlertTriangle, BadgeCheck, Info } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AREAS, EXPLICA_PORTFOLIO, USO_PORTFOLIO, descreverPagamento } from './dominio/catalogo';
-import { acharStartup, recebeCandidaturas, respostaAte } from './dominio/regras';
+import { acharStartup, horasPorSemana, recebeCandidaturas, respostaAte } from './dominio/regras';
 import { data, haQuantoTempo, plural } from './dominio/texto';
 import type { CamposTarefa, Papel, Startup, Tarefa } from './dominio/tipos';
 import { useLoja } from './loja';
+
+/** Depois de uma ação que troca o conteúdo, leva o foco do teclado ao resultado. */
+export const focarEm = (id: string) => { requestAnimationFrame(() => document.getElementById(id)?.focus()); };
+/** O resultado aparece no topo, longe dos botões. */
+export const aoTopo = () => { requestAnimationFrame(() => { window.scrollTo(0, 0); document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true }); }); };
+
+/** Todo painel que abre no lugar fecha com Esc e devolve o foco ao botão que o abriu. */
+export function usePainel() {
+  const { dizer } = useLoja();
+  const [aberto, setAberto] = useState(false);
+  const botao = useRef<HTMLButtonElement>(null);
+  const devolver = useRef(false);
+  useEffect(() => { if (!aberto && devolver.current) { devolver.current = false; botao.current?.focus(); } }, [aberto]);
+  const fechar = () => { devolver.current = true; setAberto(false); };
+  return {
+    aberto, botao, fechar,
+    /** Apaga a mensagem flutuante, que em telas pequenas cobriria os botões do painel. */
+    abrir: () => { dizer(''); setAberto(true); },
+    concluir: () => setAberto(false),
+    aoTeclar: (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } },
+  };
+}
+
+export const PorSemana = ({ t }: { t: Pick<Tarefa, 'horas' | 'prazoDias'> }) => <span>Cerca de {horasPorSemana(t)} h por semana</span>;
 
 export function Titulo({ children, aba, apoio }: { children: ReactNode; aba: string; apoio?: ReactNode }) {
   useEffect(() => { document.title = `${aba} · In Pulse`; }, [aba]);
@@ -47,7 +71,7 @@ export function LinhaTarefa({ t, nivel: H = 'h2' }: { t: Tarefa; nivel?: 'h2' | 
         <H><Link to={`/tarefas/${t.id}`}>{t.titulo}</Link></H>
         <p className="linha-quem">{acharStartup(estado, t.startupId).nome} · {AREAS[t.area]}</p>
         <p>{t.entrega}</p>
-        <p className="linha-condicoes"><span>{plural(t.revisoes, 'revisão', 'revisões')}</span><UsoPortfolio uso={t.portfolio} /></p>
+        <p className="linha-condicoes"><PorSemana t={t} /><span>{plural(t.revisoes, 'revisão', 'revisões')}</span><UsoPortfolio uso={t.portfolio} /></p>
         <Sinais t={t} />
       </div>
       <Numeros t={t} />
@@ -82,22 +106,18 @@ export const FichaEntrega = ({ t }: { t: CamposTarefa }) => (
 );
 
 /** Pede confirmação no próprio lugar antes de uma ação sem volta. Com `direto`, age na hora. */
-export function ConfirmarAcao({ rotulo, classe = 'texto', pergunta, confirmar, voltar = 'Cancelar', perigo = true, direto, agir, children }: {
-  rotulo: ReactNode; classe?: string; pergunta: ReactNode; confirmar: string; voltar?: string; perigo?: boolean; direto?: boolean; agir: () => void; children?: ReactNode;
+export function ConfirmarAcao({ id, rotulo, classe = 'texto', pergunta, confirmar, voltar = 'Cancelar', perigo = true, direto, agir, children }: {
+  id?: string; rotulo: ReactNode; classe?: string; pergunta: ReactNode; confirmar: string; voltar?: string; perigo?: boolean; direto?: boolean; agir: () => void; children?: ReactNode;
 }) {
-  const [aberto, setAberto] = useState(false);
+  const { aberto, botao, abrir, fechar, concluir, aoTeclar } = usePainel();
   const texto = useRef<HTMLParagraphElement>(null);
-  const botao = useRef<HTMLButtonElement>(null);
-  const abriu = useRef(false);
-  useEffect(() => {
-    if (aberto) { abriu.current = true; texto.current?.focus(); } else if (abriu.current) botao.current?.focus();
-  }, [aberto]);
-  if (!aberto) return <div className="acoes"><button ref={botao} type="button" className={classe} onClick={() => (direto ? agir() : setAberto(true))}>{rotulo}</button>{children}</div>;
+  useEffect(() => { if (aberto) texto.current?.focus(); }, [aberto]);
+  if (!aberto) return <div className="acoes"><button ref={botao} id={id} type="button" className={classe} onClick={() => (direto ? agir() : abrir())}>{rotulo}</button>{children}</div>;
   return (
-    <div className="confirmar" onKeyDown={(e) => { if (e.key === 'Escape') setAberto(false); }}>
+    <div className="confirmar" onKeyDown={aoTeclar}>
       <p ref={texto} tabIndex={-1}>{pergunta}</p>
-      <p className="acoes"><button type="button" className={perigo ? 'botao perigo' : 'botao'} onClick={() => { abriu.current = false; setAberto(false); agir(); }}>{confirmar}</button>
-        <button type="button" className="botao secundario" onClick={() => setAberto(false)}>{voltar}</button></p>
+      <p className="acoes"><button type="button" className={perigo ? 'botao perigo' : 'botao'} onClick={() => { concluir(); agir(); }}>{confirmar}</button>
+        <button type="button" className="botao secundario" onClick={fechar}>{voltar}</button></p>
     </div>
   );
 }
@@ -148,15 +168,15 @@ export function Campo({ rotulo, dica, erro, children, id: fixo }: {
   );
 }
 
-export function Opcoes<T extends string>({ legenda, nome, opcoes, valor, mudar, erro, dica }: {
-  legenda: string; nome: string; opcoes: [T, ReactNode][]; valor?: T; mudar: (v: T) => void; erro?: string; dica?: ReactNode;
+export function Opcoes<T extends string>({ legenda, nome, opcoes, valor, mudar, erro, dica, focar }: {
+  legenda: string; nome: string; opcoes: [T, ReactNode][]; valor?: T; mudar: (v: T) => void; erro?: string; dica?: ReactNode; focar?: boolean;
 }) {
   return (
     <fieldset className="opcoes" aria-describedby={erro ? `${nome}-erro` : undefined}>
       <legend>{legenda}</legend>
       {dica && <p className="dica">{dica}</p>}
       <div>{opcoes.map(([v, texto], i) => (
-        <label key={v}><input type="radio" id={i === 0 ? nome : undefined} name={nome} value={v} checked={valor === v} onChange={() => mudar(v)} /><span>{texto}</span></label>
+        <label key={v}><input type="radio" id={i === 0 ? nome : undefined} autoFocus={focar && i === 0} name={nome} value={v} checked={valor === v} onChange={() => mudar(v)} /><span>{texto}</span></label>
       ))}</div>
       {erro && <p className="erro" id={`${nome}-erro`}>{erro}</p>}
     </fieldset>

@@ -11,7 +11,7 @@ const PASSOS: [string, ReactNode, string][] = [
     'O escopo ficou fechado antes da primeira tela, e regras do PRD mudaram.'],
   ['Desenhar e construir', <>Com as decisões tomadas, dirigi a construção no Claude Code. A skill <strong>Impeccable</strong> orientou o design: hierarquia, tipografia, contraste e uso no celular. O protótipo é código de verdade, em React e TypeScript.</>,
     'Os dois lados da jornada funcionam, do cadastro à liberação do contato.'],
-  ['Revisar e corrigir', <>Pedi à IA uma avaliação pelas dez heurísticas de Nielsen e uma inspeção com as seis personas. A primeira versão fez 26 de 40 pontos nas heurísticas. Usei a lista de falhas para decidir o que corrigir e testei cada tela em três larguras. Ainda não refiz a nota.</>,
+  ['Revisar e corrigir', <>Pedi à IA uma avaliação pelas dez heurísticas de Nielsen e uma inspeção com as seis personas. A primeira versão fez 26 de 40 pontos nas heurísticas. Usei a lista de falhas para decidir o que corrigir e testei cada tela em três larguras. Depois de duas rodadas de correções, três novas avaliações por IA, com o mesmo critério, deram 30, 31 e 33.</>,
     'Permissão de portfólio mais clara, prevenção de erros e confirmação antes de ações sem volta.'],
 ];
 

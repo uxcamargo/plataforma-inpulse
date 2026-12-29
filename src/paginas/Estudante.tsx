@@ -1,12 +1,12 @@
 import { Plus, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { STATUS, TIPOS_PROJETO } from '../dominio/catalogo';
-import { acharStartup, acharTarefa, ativa, candidatar, enviarComprovante, excluirProjeto, impedimento, limiteConfirmacao, projetoEmUso, respostaAte, retirar, salvarProjeto } from '../dominio/regras';
+import { acharStartup, acharTarefa, ativa, candidatar, enviarComprovante, excluirProjeto, impedimento, limiteConfirmacao, projetoEmUso, respostaAte, retirar, salvarConhecimentos, salvarProjeto } from '../dominio/regras';
 import { completarLink, data, dataHora, erroLinkTrabalhos, linkValido, nomeCurto, pareceCitarInstituicao } from '../dominio/texto';
 import type { Estudante, Projeto, TipoProjeto } from '../dominio/tipos';
 import { useLoja, useSessao } from '../loja';
-import { Campo, ConfirmarAcao, FichaEntrega, LinkExterno, NaoEncontrado, Opcoes, PrecisaEntrar, Recado, ResumoErros, Selo, Titulo, Vazio, useErros } from '../ui';
+import { Campo, ConfirmarAcao, FichaEntrega, LinkExterno, NaoEncontrado, Opcoes, PrecisaEntrar, Recado, ResumoErros, Selo, Titulo, Vazio, aoTopo, focarEm, useErros } from '../ui';
 import { FormEstudante } from './Entrar';
 
 export function VerProjeto({ p, nivel: H = 'h3' }: { p: Projeto; nivel?: 'h3' | 'h4' }) {
@@ -27,11 +27,21 @@ const AvisoInstituicao = ({ texto }: { texto: string }) => pareceCitarInstituica
   ? <Recado tom="alerta"><strong>Parece que há o nome de uma instituição aqui.</strong> Remova antes de continuar. A startup não deve saber onde você estuda.</Recado>
   : <Recado>Não inclua nome, logo ou link da sua instituição de ensino. A startup avalia só o que você sabe e já fez.</Recado>;
 
+type DadosProjeto = Omit<Projeto, 'id'> & { id?: string };
+/** Cada projeto tem o seu rascunho, que sobrevive a abrir outro projeto ou sair da página. */
+const chaveProjeto = (estudanteId: string, alvo = 'novo') => `in-pulse-projeto:${estudanteId}:${alvo}`;
+const lerProjeto = (chave: string) => { try { return JSON.parse(sessionStorage.getItem(chave) ?? 'null') as DadosProjeto | null; } catch { return null; } };
+
 function FormProjeto({ e, projeto, fechar }: { e: Estudante; projeto?: Projeto; fechar: () => void }) {
   const { agir } = useLoja();
-  const [p, setP] = useState<Omit<Projeto, 'id'> & { id?: string }>(projeto ?? { titulo: '', tipo: 'academico', contexto: '', papel: '', link: '' });
+  const chave = chaveProjeto(e.id, projeto?.id);
+  const [original] = useState<DadosProjeto>(() => projeto ?? { titulo: '', tipo: 'academico', contexto: '', papel: '', link: '' });
+  const [recuperado] = useState(() => lerProjeto(chave));
+  const [p, setP] = useState<DadosProjeto>(recuperado ?? original);
   const [revisei, setRevisei] = useState(false);
-  const inicial = useRef(JSON.stringify(p));
+  const mudou = JSON.stringify(p) !== JSON.stringify(original);
+  useEffect(() => { try { if (mudou) sessionStorage.setItem(chave, JSON.stringify(p)); else sessionStorage.removeItem(chave); } catch { /* segue sem rascunho */ } }, [chave, mudou, p]);
+  const sair = () => { sessionStorage.removeItem(chave); fechar(); };
   const tudo = `${p.titulo}\n${p.contexto}\n${p.papel}\n${p.link ?? ''}`;
   const link = completarLink(p.link ?? '');
   const { erros, vez, tentar } = useErros(() => {
@@ -40,15 +50,18 @@ function FormProjeto({ e, projeto, fechar }: { e: Estudante; projeto?: Projeto; 
     if (p.contexto.trim().length < 15) x['p-contexto'] = 'Conte para que o projeto foi feito.';
     if (p.papel.trim().length < 10) x['p-papel'] = 'Conte o que você fez no projeto.';
     if (link && !linkValido(link)) x['p-link'] = 'Use o endereço de uma página, como github.com/seu-usuario/projeto.';
+    const partes: [string, string, string][] = [['p-titulo', p.titulo, 'do título'], ['p-contexto', p.contexto, 'do contexto'], ['p-papel', p.papel, 'do seu papel'], ['p-link', link, 'do link']];
+    for (const [campo, texto, onde] of partes) if (pareceCitarInstituicao(texto)) x[campo] = `Remova o nome da instituição de ensino ${onde}.`;
     if (!revisei) x['p-revisei'] = 'Confirme que o projeto não mostra sua instituição.';
     return x;
   });
   return (
-    <form noValidate className="painel" onSubmit={(ev) => {
+    <form noValidate className="painel" onKeyDown={(ev) => { if (ev.key === 'Escape') document.getElementById('p-cancelar')?.click(); }} onSubmit={(ev) => {
       ev.preventDefault();
-      if (tentar() && agir((s) => salvarProjeto(s, e.id, { ...p, link: link || undefined }), 'Projeto salvo.')) fechar();
+      if (tentar() && agir((s) => salvarProjeto(s, e.id, { ...p, link: link || undefined }), 'Projeto salvo.')) sair();
     }}>
       <h3>{projeto ? 'Editar projeto' : 'Novo projeto'}</h3>
+      {recuperado && <p className="nota">Recuperamos o que você já tinha escrito.</p>}
       <ResumoErros erros={erros} vez={vez} />
       <Campo id="p-titulo" rotulo="Nome do projeto" erro={erros['p-titulo']}>{(a) => <input {...a} autoFocus value={p.titulo} onChange={(v) => setP({ ...p, titulo: v.target.value })} />}</Campo>
       <Opcoes legenda="Tipo de projeto" nome="p-tipo" dica="Projeto acadêmico, pessoal ou fictício vale tanto quanto um trabalho real. A startup vê o tipo." opcoes={Object.entries(TIPOS_PROJETO) as [TipoProjeto, string][]} valor={p.tipo} mudar={(tipo) => setP({ ...p, tipo })} />
@@ -59,7 +72,7 @@ function FormProjeto({ e, projeto, fechar }: { e: Estudante; projeto?: Projeto; 
       <label className="caixa"><input id="p-revisei" type="checkbox" checked={revisei} aria-invalid={erros['p-revisei'] ? true : undefined} onChange={(v) => setRevisei(v.target.checked)} /><span>Revisei o texto e o link. Não há nome, logo ou endereço da minha instituição.</span></label>
       {erros['p-revisei'] && <p className="erro">{erros['p-revisei']}</p>}
       <p className="acoes"><button className="botao">Salvar projeto</button></p>
-      <ConfirmarAcao rotulo="Cancelar" classe="botao secundario" direto={JSON.stringify(p) === inicial.current} pergunta="Descartar o que você escreveu neste projeto?" confirmar="Descartar" voltar="Continuar editando" agir={fechar} />
+      <ConfirmarAcao id="p-cancelar" rotulo="Cancelar" classe="botao secundario" direto={!mudou} pergunta="Descartar o que você escreveu neste projeto?" confirmar="Descartar" voltar="Continuar editando" agir={sair} />
     </form>
   );
 }
@@ -71,41 +84,48 @@ function SituacaoMatricula({ e }: { e: Estudante }) {
 }
 
 export function PerfilEstudante() {
-  const { estado, agir } = useLoja();
+  const { estado, agir, dizer } = useLoja();
   const { estudante: e } = useSessao();
   const [busca] = useSearchParams();
   const [editando, setEditando] = useState<string | null>(null);
   const [novo, setNovo] = useState('');
+  const [erroNovo, setErroNovo] = useState('');
   if (!e) return <PrecisaEntrar papel="estudante" />;
   const voltar = busca.get('voltar');
-  const conhecimentos = (lista: string[], aviso: string) => agir((s) => ({ ...s, estudantes: s.estudantes.map((x) => (x.id === e.id ? { ...x, conhecimentos: lista } : x)) }), aviso);
+  const comecado = (alvo?: string) => !!lerProjeto(chaveProjeto(e.id, alvo));
+  const abrirProjeto = (alvo: string) => {
+    if (editando && comecado(editando)) dizer('O que você escreveu no outro projeto ficou guardado.');
+    setEditando(alvo);
+  };
+  const fecharProjeto = () => { focarEm(editando === 'novo' ? 'incluir-projeto' : `editar-${editando}`); setEditando(null); };
+  const conhecimentos = (lista: string[], aviso: string) => agir((s) => salvarConhecimentos(s, e.id, lista), aviso);
   return (
     <div className="estreito">
       <Titulo aba="Perfil" apoio={<>A startup vê você como <strong>{nomeCurto(e)}</strong>, com seus conhecimentos e projetos. Nome completo e contato só aparecem após as duas confirmações.</>}>Seu perfil</Titulo>
       <SituacaoMatricula e={e} />
       {voltar && /^\/(?!\/)/.test(voltar) && e.projetos.length > 0 && <Recado>Seu perfil já tem um projeto. <Link to={voltar}>Continuar a candidatura</Link></Recado>}
 
-      <section aria-labelledby="conhecimentos"><h2 id="conhecimentos">Conhecimentos</h2>
+      <section aria-labelledby="conhecimentos"><h2 id="conhecimentos" tabIndex={-1}>Conhecimentos</h2>
         {e.conhecimentos.length > 0 && <ul className="etiquetas">{e.conhecimentos.map((c) => (
-          <li key={c}>{c}<button type="button" aria-label={`Remover ${c}`} onClick={() => conhecimentos(e.conhecimentos.filter((x) => x !== c), `${c} saiu do seu perfil.`)}><X aria-hidden size={15} /></button></li>))}</ul>}
-        <form className="junto" onSubmit={(ev) => { ev.preventDefault(); const c = novo.trim(); if (c && !e.conhecimentos.some((x) => x.toLowerCase() === c.toLowerCase())) conhecimentos([...e.conhecimentos, c], `${c} entrou no seu perfil.`); setNovo(''); }}>
-          <Campo id="conhecimento" rotulo="Adicionar conhecimento" dica="Uma ferramenta ou habilidade por vez.">{(p) => <input {...p} maxLength={40} value={novo} onChange={(v) => setNovo(v.target.value)} />}</Campo>
+          <li key={c}>{c}<button type="button" aria-label={`Remover ${c}`} onClick={() => { conhecimentos(e.conhecimentos.filter((x) => x !== c), `${c} saiu do seu perfil.`); focarEm('conhecimentos'); }}><X aria-hidden size={15} /></button></li>))}</ul>}
+        <form className="junto" onSubmit={(ev) => { ev.preventDefault(); const c = novo.trim(); if (pareceCitarInstituicao(c)) { setErroNovo('Não inclua o nome da sua instituição de ensino.'); document.getElementById('conhecimento')?.focus(); return; } if (c && !e.conhecimentos.some((x) => x.toLowerCase() === c.toLowerCase())) conhecimentos([...e.conhecimentos, c], `${c} entrou no seu perfil.`); setNovo(''); }}>
+          <Campo id="conhecimento" rotulo="Adicionar conhecimento" dica="Uma ferramenta ou habilidade por vez." erro={erroNovo}>{(p) => <input {...p} maxLength={40} value={novo} onChange={(v) => { setNovo(v.target.value); setErroNovo(''); }} />}</Campo>
           <button className="botao secundario">Adicionar</button>
         </form>
       </section>
 
-      <section aria-labelledby="projetos"><h2 id="projetos">Projetos</h2>
+      <section aria-labelledby="projetos"><h2 id="projetos" tabIndex={-1}>Projetos</h2>
         {e.projetos.length === 0 && editando !== 'novo' && <p>Inclua pelo menos um projeto para se candidatar. Pode ser da faculdade, pessoal ou inventado.</p>}
-        {e.projetos.map((p) => editando === p.id ? <FormProjeto key={p.id} e={e} projeto={p} fechar={() => setEditando(null)} />
+        {e.projetos.map((p) => editando === p.id ? <FormProjeto key={p.id} e={e} projeto={p} fechar={fecharProjeto} />
           : <div key={p.id} className="painel"><VerProjeto p={p} />{projetoEmUso(estado, p.id) ? <p className="nota">Este projeto faz parte de uma candidatura e não pode ser excluído.</p>
-              : <ConfirmarAcao rotulo={`Excluir ${p.titulo}`} pergunta={`Excluir “${p.titulo}”? Não é possível desfazer.`} confirmar="Excluir projeto" agir={() => agir((s) => excluirProjeto(s, e.id, p.id), 'Projeto excluído.')} />}
-            <button type="button" className="texto" onClick={() => setEditando(p.id)}>Editar {p.titulo}</button></div>)}
-        {editando === 'novo' ? <FormProjeto e={e} fechar={() => setEditando(null)} />
-          : <button type="button" className="botao secundario" onClick={() => setEditando('novo')}><Plus aria-hidden size={18} />Incluir projeto</button>}
+              : <ConfirmarAcao rotulo={`Excluir ${p.titulo}`} pergunta={`Excluir “${p.titulo}”? Não é possível desfazer.`} confirmar="Excluir projeto" agir={() => { if (agir((s) => excluirProjeto(s, e.id, p.id), 'Projeto excluído.')) { sessionStorage.removeItem(chaveProjeto(e.id, p.id)); focarEm('projetos'); } }} />}
+            <button type="button" id={`editar-${p.id}`} className="texto" onClick={() => abrirProjeto(p.id)}>{comecado(p.id) ? 'Continuar editando' : 'Editar'} {p.titulo}</button></div>)}
+        {editando === 'novo' ? <FormProjeto e={e} fechar={fecharProjeto} />
+          : <button type="button" id="incluir-projeto" className="botao secundario" onClick={() => abrirProjeto('novo')}><Plus aria-hidden size={18} />{comecado() ? 'Continuar projeto começado' : 'Incluir projeto'}</button>}
       </section>
 
       <section aria-labelledby="dados"><h2 id="dados">Dados pessoais</h2>
-        <FormEstudante key={e.id} inicial={e} botao="Salvar dados" enviar={(d) => agir((s) => ({ ...s, estudantes: s.estudantes.map((x) => (x.id === e.id ? { ...x, nome: d.nome, sobrenome: d.sobrenome, area: d.area, email: d.email, telefone: d.telefone } : x)) }), 'Dados salvos.')} />
+        <FormEstudante key={e.id} id={e.id} inicial={e} botao="Salvar dados" enviar={(d) => agir((s) => ({ ...s, estudantes: s.estudantes.map((x) => (x.id === e.id ? { ...x, nome: d.nome, sobrenome: d.sobrenome, area: d.area, email: d.email, telefone: d.telefone } : x)) }), 'Dados salvos.')} />
       </section>
     </div>
   );
@@ -127,11 +147,11 @@ export function Matricula() {
       <Titulo aba="Matrícula" apoio="Esta área é privada. A startup vê só o selo “Matrícula verificada”.">Comprovar matrícula</Titulo>
       {m.status === 'verificada' && <><p><Selo /></p><p>Vale até {data(m.validade!)}. O arquivo foi apagado após a análise. Guardamos só o resultado e a validade.</p>
         <p><Link className="botao" to={voltar ?? '/tarefas'}>{voltar ? 'Continuar a candidatura' : 'Ver tarefas'}</Link></p></>}
-      {m.status === 'em_analise' && <div className="estado-espera" role="status"><h2>Matrícula em análise</h2><p>Você recebe um aviso com o resultado. Enquanto isso, pode explorar as tarefas e melhorar o perfil.</p>
+      {m.status === 'em_analise' && <div className="estado-espera" role="status"><h2 id="em-analise" tabIndex={-1}>Matrícula em análise</h2><p>Você recebe um aviso com o resultado. Enquanto isso, pode explorar as tarefas e melhorar o perfil.</p>
         <p className="nota">No protótipo, use “Simular”, no topo, para aprovar ou recusar.</p><p><Link className="botao secundario" to="/tarefas">Explorar tarefas</Link></p></div>}
       {(m.status === 'nao_enviada' || m.status === 'recusada') && <>
         {m.status === 'recusada' && <Recado tom="erro"><strong>Comprovante recusado.</strong> {m.motivo}</Recado>}
-        <form onSubmit={(ev) => { ev.preventDefault(); agir((s) => enviarComprovante(s, e.id), 'Comprovante enviado para análise.'); }}>
+        <form onSubmit={(ev) => { ev.preventDefault(); if (agir((s) => enviarComprovante(s, e.id), 'Comprovante enviado para análise.')) focarEm('em-analise'); }}>
           <Opcoes legenda="Escolha um comprovante de exemplo" nome="arquivo" dica="O protótipo não recebe arquivos seus." opcoes={COMPROVANTES.map((c) => [c, c])} valor={arquivo} mudar={setArquivo} />
           <ul className="lista-simples"><li>Só quem analisa abre o arquivo.</li><li>Ele é apagado depois da análise.</li><li>Sua instituição não entra em busca, filtro ou ordem de candidatos.</li></ul>
           <button className="botao">{m.status === 'recusada' ? 'Reenviar comprovante' : 'Enviar comprovante'}</button>
@@ -190,7 +210,7 @@ function FormCandidatura({ id }: { id?: string }) {
       {bloqueio ?? (
         <form noValidate onSubmit={(ev) => {
           ev.preventDefault();
-          if (tentar() && agir((s) => candidatar(s, t.id, e.id, projeto, mensagem, link), 'Candidatura enviada.')) { sessionStorage.removeItem(chave); setEnviada(true); window.scrollTo(0, 0); }
+          if (tentar() && agir((s) => candidatar(s, t.id, e.id, projeto, mensagem, link), 'Candidatura enviada.')) { sessionStorage.removeItem(chave); setEnviada(true); aoTopo(); }
         }}>
           <ResumoErros erros={erros} vez={vez} />
           <Opcoes legenda="Projeto que mostra que você consegue" nome="projeto" valor={projeto} mudar={setProjeto} erro={erros.projeto} opcoes={e.projetos.map((p) => [p.id, <><strong>{p.titulo}</strong><small>{TIPOS_PROJETO[p.tipo]}</small></>])} />
@@ -221,12 +241,12 @@ export function MinhasCandidaturas() {
             <li key={c.id}>
               <div><h2><Link to={`/tarefas/${t.id}`}>{t.titulo}</Link></h2><p className="linha-quem">{acharStartup(estado, t.startupId).nome} · enviada em {data(c.enviadaEm)}</p>
                 <details><summary>Ver o que você enviou</summary><blockquote>{c.mensagem}</blockquote><VerProjeto p={e.projetos.find((p) => p.id === c.projetoId)!} /><LinkTrabalhos href={c.link} /></details></div>
-              <div className="situacao"><p className={`status status-${c.status}`}>{STATUS[c.status]}</p>
+              <div className="situacao"><p id={`situacao-${c.id}`} tabIndex={-1} className={`status status-${c.status}`}>{STATUS[c.status]}</p>
                 {ativa(c) && <p>Resposta até {data(respostaAte(t))}</p>}
                 {c.motivo && <p>{c.motivo}</p>}
                 {c.status === 'escolhida' && k && <p>{k.status === 'confirmado' ? 'Contato liberado.' : k.estudanteEm !== undefined ? 'Esperando a startup confirmar.' : `Confirme até ${dataHora(limiteConfirmacao(k))}.`}</p>}
                 {c.status === 'escolhida' && k && <Link className="botao" to={`/combinado/${k.id}`}>{k.status === 'pendente' && k.estudanteEm === undefined ? 'Revisar combinado' : 'Ver combinado'}</Link>}
-                {ativa(c) && <ConfirmarAcao rotulo="Retirar candidatura" pergunta="Retirar a candidatura? Você não poderá se candidatar de novo a esta tarefa." confirmar="Retirar candidatura" voltar="Manter" agir={() => agir((s) => retirar(s, c.id), 'Candidatura retirada.')} />}
+                {ativa(c) && <ConfirmarAcao rotulo="Retirar candidatura" pergunta="Retirar a candidatura? Você não poderá se candidatar de novo a esta tarefa." confirmar="Retirar candidatura" voltar="Manter" agir={() => { if (agir((s) => retirar(s, c.id), 'Candidatura retirada.')) focarEm(`situacao-${c.id}`); }} />}
               </div>
             </li>);
         })}</ul>)}

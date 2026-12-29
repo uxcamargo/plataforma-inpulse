@@ -1,15 +1,22 @@
 import { ArrowLeft } from 'lucide-react';
+import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AREAS } from '../dominio/catalogo';
 import { acharStartup, acharTarefa, filtrar, horasPorSemana, impedimento, recebeCandidaturas, type Area2 } from '../dominio/regras';
 import { plural } from '../dominio/texto';
 import type { Tarefa } from '../dominio/tipos';
 import { useLoja, useSessao } from '../loja';
-import { FichaCompleta, LinhaTarefa, NaoEncontrado, QuemPublica, Recado, Sinais, Titulo, Vazio } from '../ui';
+import { FichaCompleta, LinhaTarefa, NaoEncontrado, QuemPublica, Recado, Sinais, Titulo, Vazio, aoTopo } from '../ui';
+
+/** A volta do detalhe para a lista mantém os filtros. */
+const FILTROS = 'in-pulse-filtros';
+const filtrosUsados = () => { try { return sessionStorage.getItem(FILTROS) ?? ''; } catch { return ''; } };
 
 export function ListaTarefas() {
   const { estado } = useLoja();
   const [busca, setBusca] = useSearchParams();
+  const consulta = busca.toString();
+  useEffect(() => { try { sessionStorage.setItem(FILTROS, consulta); } catch { /* segue sem guardar */ } }, [consulta]);
   const area = (busca.get('area') ?? 'todas') as Area2;
   const horas = Number(busca.get('horas')) || null;
   const ordem = busca.get('ordem') ?? '';
@@ -39,7 +46,7 @@ export function ListaTarefas() {
       <p className="contagem" role="status">{tarefas.length === 0 ? 'Nenhuma tarefa' : plural(tarefas.length, 'tarefa', 'tarefas')}</p>
       {tarefas.length > 0 ? <ul className="lista-tarefas">{tarefas.map((t) => <LinhaTarefa key={t.id} t={t} />)}</ul>
         : filtrado && !estado.listaVazia
-          ? <Vazio titulo="Nenhuma tarefa cabe nesses filtros"><p>Aumente as horas da semana ou veja todas as áreas.</p><button type="button" className="botao" onClick={() => setBusca({}, { replace: true })}>Limpar filtros</button></Vazio>
+          ? <Vazio titulo="Nenhuma tarefa cabe nesses filtros"><p>Aumente as horas da semana ou veja todas as áreas.</p><button type="button" className="botao" onClick={() => { setBusca({}, { replace: true }); aoTopo(); }}>Limpar filtros</button></Vazio>
           : <Vazio titulo="Nenhuma tarefa disponível agora"><p>Enquanto isso, deixe seu perfil e um projeto prontos. A candidatura fica mais rápida quando surgir uma tarefa.</p><Link className="botao" to="/perfil">Montar perfil</Link></Vazio>}
     </>
   );
@@ -51,6 +58,8 @@ export function DetalheTarefa() {
   const { estudante, startup } = useSessao();
   const t = acharTarefa(estado, id);
   if (!t) return <NaoEncontrado oque="Tarefa não encontrada" />;
+  const filtros = filtrosUsados();
+  const lista = filtros ? `/tarefas?${filtros}` : '/tarefas';
   const barrado = estudante && impedimento(estado, t, estudante);
   const minha = estado.candidaturas.find((c) => c.tarefaId === t.id && c.estudanteId === estudante?.id);
   const destino = `/tarefas/${t.id}/candidatura`;
@@ -59,7 +68,7 @@ export function DetalheTarefa() {
           <p>Cerca de <strong>{plural(horasPorSemana(t), 'hora', 'horas')} por semana</strong>, até o fim do prazo.</p>
           {startup ? (startup.id === t.startupId ? <Link className="botao" to={`/startup/tarefas/${t.id}`}>Ver candidatos</Link> : <p className="nota">Para se candidatar, entre como estudante.</p>)
             : minha ? <><p>{minha.status === 'retirada' ? 'Você retirou sua candidatura a esta tarefa.' : 'Você já se candidatou.'}</p><Link className="botao secundario" to="/candidaturas">Ver candidatura</Link></>
-              : barrado || !recebeCandidaturas(estado, t) ? <Recado tom="alerta">As candidaturas desta tarefa estão encerradas. <Link to="/tarefas">Ver outras tarefas</Link></Recado>
+              : barrado || !recebeCandidaturas(estado, t) ? <Recado tom="alerta">As candidaturas desta tarefa estão encerradas. <Link to={lista}>Ver outras tarefas</Link></Recado>
                 : <Link className="botao" to={estudante ? destino : `/entrar?papel=estudante&voltar=${encodeURIComponent(destino)}`}>Candidatar-se</Link>}
           <p className="nota">O pagamento é feito direto pela startup. A In Pulse não garante valores.</p>
         </>
@@ -67,7 +76,7 @@ export function DetalheTarefa() {
   return (
     <div className="duas-colunas">
       <div>
-        <p className="voltar"><Link to={startup?.id === t.startupId ? `/startup/tarefas/${t.id}` : '/tarefas'}><ArrowLeft aria-hidden size={18} />{startup?.id === t.startupId ? 'Voltar para candidatos' : 'Todas as tarefas'}</Link></p>
+        <p className="voltar"><Link to={startup?.id === t.startupId ? `/startup/tarefas/${t.id}` : lista}><ArrowLeft aria-hidden size={18} />{startup?.id === t.startupId ? 'Voltar para candidatos' : filtros ? 'Voltar para a lista filtrada' : 'Todas as tarefas'}</Link></p>
         <Titulo aba={t.titulo} apoio={<>{acharStartup(estado, t.startupId).nome} · {AREAS[t.area]}</>}>{t.titulo}</Titulo>
         <Sinais t={t} />
         {/* Em telas pequenas, a candidatura vem logo após os números. */}

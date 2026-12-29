@@ -1,5 +1,5 @@
 import { AREAS, MOTIVOS_COMPROVANTE } from './catalogo';
-import { DIA, HORA, completarLink, data, erroLinkTrabalhos, nomeCurto, plural, reais } from './texto';
+import { DIA, HORA, comPonto, completarLink, data, erroLinkTrabalhos, nomeCurto, pareceCitarInstituicao, plural, reais } from './texto';
 import type { CamposTarefa, Candidatura, Combinado, Estado, Estudante, Papel, Projeto, Startup, StatusCandidatura, Tarefa } from './tipos';
 
 export const PRAZO_ESCOLHA = 7 * DIA;
@@ -77,14 +77,17 @@ function desfazer(s: Estado, k: Combinado, status: 'recusado' | 'expirado', quan
   const t = acharTarefa(s, k.tarefaId)!;
   const c = s.candidaturas.find((x) => x.id === k.candidaturaId)!;
   k.status = status; k.recusadoPor = por; k.motivo = motivo;
+  const razao = motivo ? ` Motivo: ${comPonto(motivo)}` : '';
+  const reabre = quando < limiteEscolha(t);
   c.status = 'desfeita';
   c.motivo = status === 'expirado' ? 'As 48 horas acabaram sem as duas confirmações.'
-    : por === 'startup' ? 'A startup não confirmou o combinado.' : 'Você não confirmou o combinado.';
+    : por === 'startup' ? `A startup não confirmou o combinado.${razao}` : 'Você não confirmou o combinado.';
   if (por !== 'estudante') avisar(s, 'estudante', c.estudanteId, `${t.titulo}: ${c.motivo}`, `/combinado/${k.id}`);
-  if (quando < limiteEscolha(t)) {
-    t.status = 'aberta';
-    if (por !== 'startup') avisar(s, 'startup', t.startupId, `${t.titulo}: o combinado foi desfeito. Você pode escolher outra pessoa.`, `/startup/tarefas/${t.id}`);
-  } else encerrar(s, t, 'sem_escolha');
+  if (por !== 'startup') {
+    const oque = status === 'expirado' ? 'as 48 horas acabaram sem as duas confirmações.' : `${nomeCurto(acharEstudante(s, c.estudanteId))} não confirmou o combinado.${razao}`;
+    avisar(s, 'startup', t.startupId, `${t.titulo}: ${oque}${reabre ? ' Você pode escolher outra pessoa.' : ''}`, `/combinado/${k.id}`);
+  }
+  if (reabre) t.status = 'aberta'; else encerrar(s, t, 'sem_escolha');
 }
 
 /** Aplica tudo o que vence entre o relógio anterior e o atual. */
@@ -124,6 +127,7 @@ export function candidatar(s0: Estado, tarefaId: string, estudanteId: string, pr
   if (barrado) throw new Error(barrado);
   if (e.matricula.status !== 'verificada') throw new Error('Matrícula não verificada');
   if (!e.projetos.some((p) => p.id === projetoId)) throw new Error('Projeto inexistente');
+  if (pareceCitarInstituicao(mensagem)) throw new Error('Remova o nome da instituição de ensino da mensagem.');
   const erroLink = erroLinkTrabalhos(link);
   if (erroLink) throw new Error(erroLink);
   s.candidaturas.push({ id: novoId(s, 'c'), tarefaId, estudanteId, projetoId, mensagem: mensagem.trim(), link: completarLink(link) || undefined, enviadaEm: s.agora, status: 'enviada' });
@@ -177,10 +181,25 @@ export function confirmar(s0: Estado, combinadoId: string, papel: Papel): Estado
   return s;
 }
 
+/** Enquanto o outro lado não responde, quem confirmou pode voltar atrás. */
+export function desfazerConfirmacao(s0: Estado, combinadoId: string, papel: Papel): Estado {
+  const s = clonar(s0);
+  const k = s.combinados.find((x) => x.id === combinadoId)!;
+  if (k.status !== 'pendente') throw new Error('O combinado já foi concluído e a confirmação não pode mais ser desfeita.');
+  if (papel === 'startup') delete k.startupEm; else delete k.estudanteEm;
+  const t = acharTarefa(s, k.tarefaId)!;
+  const c = s.candidaturas.find((x) => x.id === k.candidaturaId)!;
+  const prazo = `O combinado continua aberto até ${data(limiteConfirmacao(k))}.`;
+  if (papel === 'startup') avisar(s, 'estudante', c.estudanteId, `A startup desfez a confirmação de "${t.titulo}". ${prazo}`, `/combinado/${k.id}`);
+  else avisar(s, 'startup', t.startupId, `${nomeCurto(acharEstudante(s, c.estudanteId))} desfez a confirmação de "${t.titulo}". ${prazo}`, `/combinado/${k.id}`);
+  return s;
+}
+
 export function recusarCombinado(s0: Estado, combinadoId: string, papel: Papel, motivo: string): Estado {
   const s = clonar(s0);
   const k = s.combinados.find((x) => x.id === combinadoId)!;
   if (k.status !== 'pendente') return s0;
+  if (papel === 'estudante' && pareceCitarInstituicao(motivo)) throw new Error('Remova o nome da instituição de ensino do motivo.');
   desfazer(s, k, 'recusado', s.agora, papel, motivo.trim() || undefined);
   return s;
 }
@@ -190,6 +209,8 @@ export function retirar(s0: Estado, candidaturaId: string): Estado {
   const c = s.candidaturas.find((x) => x.id === candidaturaId)!;
   if (!ativa(c)) return s0;
   c.status = 'retirada';
+  const t = acharTarefa(s, c.tarefaId)!;
+  avisar(s, 'startup', t.startupId, `${nomeCurto(acharEstudante(s, c.estudanteId))} retirou a candidatura a "${t.titulo}".`, `/startup/tarefas/${t.id}`);
   return s;
 }
 
@@ -237,7 +258,16 @@ export function criarStartup(s0: Estado, d: Omit<Startup, 'id' | 'persona'>): Es
   return s;
 }
 
+/** Tudo o que a startup lê no perfil passa por aqui: a instituição não pode aparecer. */
+export function salvarConhecimentos(s0: Estado, estudanteId: string, lista: string[]): Estado {
+  if (lista.some(pareceCitarInstituicao)) throw new Error('Não inclua o nome da sua instituição de ensino.');
+  const s = clonar(s0);
+  acharEstudante(s, estudanteId).conhecimentos = lista;
+  return s;
+}
+
 export function salvarProjeto(s0: Estado, estudanteId: string, p: Omit<Projeto, 'id'> & { id?: string }): Estado {
+  if ([p.titulo, p.contexto, p.papel, p.link ?? ''].some(pareceCitarInstituicao)) throw new Error('Remova o nome da instituição de ensino do projeto.');
   const s = clonar(s0);
   const e = acharEstudante(s, estudanteId);
   const i = e.projetos.findIndex((x) => x.id === p.id);

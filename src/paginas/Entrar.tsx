@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AREAS } from '../dominio/catalogo';
 import { criarEstudante, criarStartup } from '../dominio/regras';
-import { emailInstitucional, emailValido, linkValido } from '../dominio/texto';
+import { ERRO_TELEFONE, emailInstitucional, emailValido, linkValido, talvezInstitucional, telefoneValido } from '../dominio/texto';
 import type { Area, Estudante, Papel, Startup } from '../dominio/tipos';
 import { useLoja } from '../loja';
-import { Campo, NaoEncontrado, Opcoes, ResumoErros, Titulo, useErros } from '../ui';
+import { Campo, NaoEncontrado, Opcoes, Recado, ResumoErros, Titulo, focarEm, useErros } from '../ui';
 
 /** Só aceita caminhos internos. */
 const destinoSeguro = (v: string | null, padrao: string) => (v && /^\/(?!\/)/.test(v) ? v : padrao);
@@ -46,19 +46,20 @@ export function Entrar() {
 type DadosEstudante = Pick<Estudante, 'nome' | 'sobrenome' | 'area' | 'email' | 'telefone'>;
 type DadosStartup = Omit<Startup, 'id' | 'persona'>;
 
-/** No cadastro, o que foi digitado sobrevive a sair da página. Ao editar um perfil, vale o dado salvo. */
+/** O que foi digitado sobrevive a sair da página, no cadastro e na edição do perfil. */
 function useDados<T extends object>(chave: string, vazio: T, inicial?: T) {
-  const [d, setD] = useState<T>(() => {
-    if (inicial) return inicial;
-    try { return { ...vazio, ...JSON.parse(sessionStorage.getItem(chave) ?? '{}') }; } catch { return vazio; }
-  });
-  const novo = !inicial;
-  useEffect(() => { if (novo) try { sessionStorage.setItem(chave, JSON.stringify(d)); } catch { /* segue sem rascunho */ } }, [chave, novo, d]);
-  return [d, setD, () => sessionStorage.removeItem(chave)] as const;
+  const base = inicial ? Object.fromEntries(Object.keys(vazio).map((k) => [k, inicial[k as keyof T]])) as T : vazio;
+  const [d, setD] = useState<T>(() => { try { return { ...base, ...JSON.parse(sessionStorage.getItem(chave) ?? '{}') }; } catch { return base; } });
+  const mudou = JSON.stringify(d) !== JSON.stringify(base);
+  useEffect(() => { try { if (mudou) sessionStorage.setItem(chave, JSON.stringify(d)); else sessionStorage.removeItem(chave); } catch { /* segue sem rascunho */ } }, [chave, mudou, d]);
+  /** Depois de salvar: o perfil fica com o texto já limpo, e o cadastro perde o rascunho. */
+  const salvou = (limpo: T) => { if (inicial) setD(limpo); else sessionStorage.removeItem(chave); };
+  const pendente = !!inicial && mudou && <Recado><p>Você tem alterações não salvas. Elas ficam guardadas nesta aba.</p><button type="button" className="texto" onClick={() => { setD(base); focarEm('nome'); }}>Descartar alterações</button></Recado>;
+  return { d, setD, salvou, pendente };
 }
 
-export function FormEstudante({ inicial, enviar, botao }: { inicial?: DadosEstudante; enviar: (d: DadosEstudante) => void; botao: string }) {
-  const [d, setD, limpar] = useDados<DadosEstudante>('in-pulse-cadastro-estudante', { nome: '', sobrenome: '', area: 'marketing', email: '', telefone: '' }, inicial);
+export function FormEstudante({ id, inicial, enviar, botao }: { id?: string; inicial?: DadosEstudante; enviar: (d: DadosEstudante) => void; botao: string }) {
+  const { d, setD, salvou, pendente } = useDados<DadosEstudante>(id ? `in-pulse-perfil:${id}` : 'in-pulse-cadastro-estudante', { nome: '', sobrenome: '', area: 'marketing', email: '', telefone: '' }, inicial);
   const muda = (k: keyof DadosEstudante) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const { erros, vez, tentar } = useErros(() => {
     const e: Record<string, string> = {};
@@ -66,10 +67,11 @@ export function FormEstudante({ inicial, enviar, botao }: { inicial?: DadosEstud
     if (!d.sobrenome.trim()) e.sobrenome = 'Informe seu sobrenome.';
     if (!emailValido(d.email)) e.email = 'Informe um e-mail completo, como nome@email.com.';
     else if (emailInstitucional(d.email)) e.email = 'Use um e-mail pessoal. O da faculdade revelaria sua instituição para a startup.';
+    if (!telefoneValido(d.telefone)) e.telefone = ERRO_TELEFONE;
     return e;
   });
   return (
-    <form noValidate onSubmit={(ev) => { ev.preventDefault(); if (tentar()) { limpar(); enviar({ ...d, nome: d.nome.trim(), sobrenome: d.sobrenome.trim(), email: d.email.trim() }); } }}>
+    <form noValidate onSubmit={(ev) => { ev.preventDefault(); if (tentar()) { const limpo = { ...d, nome: d.nome.trim(), sobrenome: d.sobrenome.trim(), email: d.email.trim(), telefone: d.telefone.trim() }; salvou(limpo); enviar(limpo); } }}>
       <ResumoErros erros={erros} vez={vez} />
       <div className="par">
         <Campo id="nome" rotulo="Nome" erro={erros.nome}>{(p) => <input {...p} autoComplete="given-name" value={d.nome} onChange={muda('nome')} />}</Campo>
@@ -77,14 +79,16 @@ export function FormEstudante({ inicial, enviar, botao }: { inicial?: DadosEstud
       </div>
       <Opcoes legenda="O que você estuda" nome="area-estudo" opcoes={Object.entries(AREAS) as [Area, string][]} valor={d.area} mudar={(area) => setD({ ...d, area })} />
       <Campo id="email" rotulo="E-mail pessoal" dica="A startup só vê depois que os dois confirmarem o combinado." erro={erros.email}>{(p) => <input {...p} type="email" autoComplete="email" value={d.email} onChange={muda('email')} />}</Campo>
-      <Campo id="telefone" rotulo="Telefone (opcional)">{(p) => <input {...p} type="tel" autoComplete="tel" value={d.telefone} onChange={muda('telefone')} />}</Campo>
+      <div role="status">{talvezInstitucional(d.email) && <Recado tom="alerta">Este e-mail é da sua instituição de ensino? Se for, use um pessoal, para a startup não saber onde você estuda.</Recado>}</div>
+      <Campo id="telefone" rotulo="Telefone (opcional)" erro={erros.telefone}>{(p) => <input {...p} type="tel" autoComplete="tel" value={d.telefone} onChange={muda('telefone')} />}</Campo>
+      {pendente}
       <button className="botao">{botao}</button>
     </form>
   );
 }
 
-export function FormStartup({ inicial, enviar, botao }: { inicial?: DadosStartup; enviar: (d: DadosStartup) => void; botao: string }) {
-  const [d, setD, limpar] = useDados<DadosStartup>('in-pulse-cadastro-startup', { nome: '', faz: '', site: '', responsavel: '', email: '', telefone: '' }, inicial);
+export function FormStartup({ id, inicial, enviar, botao }: { id?: string; inicial?: DadosStartup; enviar: (d: DadosStartup) => void; botao: string }) {
+  const { d, setD, salvou, pendente } = useDados<DadosStartup>(id ? `in-pulse-perfil:${id}` : 'in-pulse-cadastro-startup', { nome: '', faz: '', site: '', responsavel: '', email: '', telefone: '' }, inicial);
   const muda = (k: keyof DadosStartup) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const site = /^https?:\/\//i.test(d.site.trim()) ? d.site.trim() : `https://${d.site.trim()}`;
   const { erros, vez, tentar } = useErros(() => {
@@ -94,10 +98,11 @@ export function FormStartup({ inicial, enviar, botao }: { inicial?: DadosStartup
     if (!linkValido(site)) e.site = 'Informe o endereço do site ou do LinkedIn.';
     if (!d.responsavel.trim()) e.responsavel = 'Informe quem responde pelas tarefas.';
     if (!emailValido(d.email)) e['email-startup'] = 'Informe um e-mail completo, como nome@empresa.com.';
+    if (!telefoneValido(d.telefone)) e.telefone = ERRO_TELEFONE;
     return e;
   });
   return (
-    <form noValidate onSubmit={(ev) => { ev.preventDefault(); if (tentar()) { limpar(); enviar({ ...d, site }); } }}>
+    <form noValidate onSubmit={(ev) => { ev.preventDefault(); if (tentar()) { const limpo = { ...d, site, telefone: d.telefone.trim() }; salvou(limpo); enviar(limpo); } }}>
       <ResumoErros erros={erros} vez={vez} />
       <Campo id="nome" rotulo="Nome da startup" erro={erros.nome}>{(p) => <input {...p} autoComplete="organization" value={d.nome} onChange={muda('nome')} />}</Campo>
       <Campo id="faz" rotulo="O que ela faz" dica="Uma frase, como você explicaria a um amigo." erro={erros.faz}>{(p) => <input {...p} value={d.faz} onChange={muda('faz')} />}</Campo>
@@ -105,8 +110,9 @@ export function FormStartup({ inicial, enviar, botao }: { inicial?: DadosStartup
       <Campo id="responsavel" rotulo="Pessoa responsável" erro={erros.responsavel}>{(p) => <input {...p} autoComplete="name" value={d.responsavel} onChange={muda('responsavel')} />}</Campo>
       <div className="par">
         <Campo id="email-startup" rotulo="E-mail" dica="Só aparece após as duas confirmações." erro={erros['email-startup']}>{(p) => <input {...p} type="email" autoComplete="email" value={d.email} onChange={muda('email')} />}</Campo>
-        <Campo id="telefone" rotulo="Telefone (opcional)" dica="Só aparece após as duas confirmações.">{(p) => <input {...p} type="tel" autoComplete="tel" value={d.telefone} onChange={muda('telefone')} />}</Campo>
+        <Campo id="telefone" rotulo="Telefone (opcional)" dica="Só aparece após as duas confirmações." erro={erros.telefone}>{(p) => <input {...p} type="tel" autoComplete="tel" value={d.telefone} onChange={muda('telefone')} />}</Campo>
       </div>
+      {pendente}
       <button className="botao">{botao}</button>
     </form>
   );

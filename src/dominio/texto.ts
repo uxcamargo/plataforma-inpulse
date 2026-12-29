@@ -4,6 +4,11 @@ export const DIA = 86_400_000;
 export const HORA = 3_600_000;
 
 export const reais = (n: number) => `R$ ${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
+/** Lê "1.200", "1200", "R$ 1.200,00". O que não for um valor em reais vira NaN. */
+export function lerReais(texto: string): number {
+  const t = texto.replace(/R\$|\s/g, '');
+  return /^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : NaN;
+}
 export const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 export const data = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
 export const dataHora = (ms: number) =>
@@ -34,10 +39,19 @@ export function pareceCitarInstituicao(texto: string): boolean {
 export function emailInstitucional(email: string): boolean {
   const dominio = email.split('@')[1]?.toLowerCase() ?? '';
   return /(^|\.)edu(\.|$)/.test(dominio) || SIGLAS.test(dominio)
-    || /(^|[.-])(alunos?|acad|academico|estudantes?|discente)([.-]|$)/.test(dominio) || /(^|\.)uni|faculdade|universidade/.test(dominio);
+    || /(^|[.-])(alunos?|acad|academico|estudantes?|discente)([.-]|$)/.test(dominio) || /(^|\.)uni[^.]*\.br$|faculdade|universidade/.test(dominio);
 }
+/** "unifor.br" é de universidade, mas "unicornio.com" pode ser empresa: aqui só avisamos, sem barrar. */
+export const talvezInstitucional = (email: string) => !emailInstitucional(email) && /@(.+\.)?uni[^.]*\./i.test(email);
 
 export const emailValido = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+/** Opcional. Se vier, precisa de DDD e número, porque é o contato liberado no combinado. */
+export const telefoneValido = (t: string) => !t.trim() || (/^[\d\s()+.-]+$/.test(t) && /^(55)?[1-9]\d{9,10}$/.test(t.replace(/\D/g, '')));
+export const ERRO_TELEFONE = 'Use DDD e número, como (11) 91234-5678, ou deixe em branco.';
+
+/** Fecha a frase de quem escreveu sem ponto final. */
+export const comPonto = (texto: string) => (/[.!?…]$/.test(texto.trim()) ? texto.trim() : `${texto.trim()}.`);
+
 export const linkValido = (link: string) => /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(link);
 
 /** Quem digita "github.com/nome" não precisa saber que falta o https://. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TIPOS, reconhecerTipo, sugerir, tipoPorId, trocarTipo } from './catalogo';
 import { estadoInicial } from './exemplo';
 import * as r from './regras';
-import { DIA, HORA, emailInstitucional, erroLinkTrabalhos, nomeCurto, pareceCitarInstituicao } from './texto';
+import { DIA, HORA, emailInstitucional, erroLinkTrabalhos, lerReais, nomeCurto, pareceCitarInstituicao, talvezInstitucional, telefoneValido } from './texto';
 
 const base = () => estadoInicial(1_800_000_000_000);
 const c = (s: ReturnType<typeof base>, id: string) => s.candidaturas.find((x) => x.id === id)!;
@@ -36,6 +36,31 @@ describe('escolha e combinado', () => {
     const s = r.recusarCandidato(base(), 'c01', 'A mensagem não falou sobre a tarefa');
     expect(c(s, 'c01').status).toBe('nao_escolhida');
     expect(s.avisos[0]).toMatchObject({ para: 'bruna', papel: 'estudante' });
+  });
+  it('leva o motivo de quem não confirmou para o outro lado', () => {
+    const { estado, id } = r.escolher(base(), 'c01');
+    const s = r.recusarCombinado(estado, id, 'estudante', 'Fiquei sem tempo');
+    expect(s.avisos[0]).toMatchObject({ papel: 'startup', link: `/combinado/${id}` });
+    expect(s.avisos[0].texto).toContain('Bruna L. não confirmou o combinado. Motivo: Fiquei sem tempo. Você pode escolher');
+    const x = r.recusarCombinado(estado, id, 'startup', 'A tarefa mudou.');
+    expect(x.avisos[0]).toMatchObject({ papel: 'estudante', para: 'bruna' });
+    expect(x.avisos[0].texto).toMatch(/Motivo: A tarefa mudou\.$/);
+    expect(() => r.recusarCombinado(estado, id, 'estudante', 'Tenho prova na UFMG')).toThrow(/instituição/);
+  });
+  it('desfaz a confirmação só enquanto o outro lado não respondeu', () => {
+    const { estado, id } = r.escolher(base(), 'c01');
+    let s = r.desfazerConfirmacao(r.confirmar(estado, id, 'startup'), id, 'startup');
+    expect(s.combinados.find((k) => k.id === id)).toMatchObject({ status: 'pendente' });
+    expect(s.avisos[0]).toMatchObject({ para: 'bruna' });
+    s = r.confirmar(s, id, 'estudante');
+    expect(s.combinados.find((k) => k.id === id)!.status).toBe('pendente');
+    s = r.confirmar(s, id, 'startup');
+    expect(() => r.desfazerConfirmacao(s, id, 'startup')).toThrow();
+  });
+  it('avisa a startup quando alguém retira a candidatura', () => {
+    const s = r.retirar(base(), 'c01');
+    expect(s.avisos[0]).toMatchObject({ papel: 'startup', link: '/startup/tarefas/t3' });
+    expect(s.avisos[0].texto).toContain('Bruna L. retirou');
   });
   it('ninguém fica sem resposta depois da data prometida', () => {
     let s = base();
@@ -98,8 +123,13 @@ describe('criação guiada', () => {
 });
 
 describe('instituição oculta', () => {
-  it.each(['a@aluno.exemplo.br', 'a@usp.br', 'a@dac.unicamp.br', 'a@escola.edu.br', 'a@unifor.br'])('recusa %s', (e) => expect(emailInstitucional(e)).toBe(true));
-  it.each(['a@gmail.com', 'a@correio.example', 'a@outlook.com'])('aceita %s', (e) => expect(emailInstitucional(e)).toBe(false));
+  it.each(['a@aluno.exemplo.br', 'a@usp.br', 'a@dac.unicamp.br', 'a@escola.edu.br', 'a@unifor.br', 'a@mail.unifor.br'])('recusa %s', (e) => expect(emailInstitucional(e)).toBe(true));
+  it.each(['a@gmail.com', 'a@correio.example', 'a@outlook.com', 'a@unicornio.com', 'a@unimed.com.br'])('aceita %s', (e) => expect(emailInstitucional(e)).toBe(false));
+  it('avisa, sem barrar, quando o domínio começa com uni', () => {
+    expect(talvezInstitucional('a@unicornio.com')).toBe(true);
+    expect(talvezInstitucional('a@unifor.br')).toBe(false);
+    expect(talvezInstitucional('uni@gmail.com')).toBe(false);
+  });
   it('alerta sobre nomes de instituição, não sobre a palavra faculdade', () => {
     expect(pareceCitarInstituicao('Fiz na Universidade Federal do Paraná')).toBe(true);
     expect(pareceCitarInstituicao('Projeto da UFMG')).toBe(true);
@@ -138,6 +168,18 @@ describe('prevenção de erros', () => {
   it('trocar o tipo mantém só o que foi editado', () => {
     const novo = trocarTipo({ ...ok, titulo: 'Meu título', valor: 999 }, tipoPorId('telas'));
     expect(novo).toMatchObject({ titulo: 'Meu título', valor: 999, area: 'design', horas: tipoPorId('telas').horas, portfolio: 'publica' });
+  });
+  it.each(['', '(11) 91234-5678', '11912345678', '+55 11 3123-4567'])('aceita o telefone "%s"', (t) => expect(telefoneValido(t)).toBe(true));
+  it.each(['abc', '91234-5678', '11 9123', '(11) 91234-5678 ramal'])('recusa o telefone "%s"', (t) => expect(telefoneValido(t)).toBe(false));
+  it.each([['1200', 1200], ['1.200', 1200], ['R$ 1.200,00', 1200], ['350,00', 350], ['99,50', 99.5], ['20.000', 20000]])('lê o valor "%s"', (t, n) => expect(lerReais(t)).toBe(n));
+  it.each(['', '1.2', '1,200', 'abc', '-5'])('não aceita "%s" como valor', (t) => expect(lerReais(t)).toBeNaN());
+  it('nenhum texto do perfil leva a instituição para a startup', () => {
+    const p = { titulo: 'Jornal do curso', tipo: 'academico' as const, contexto: 'Notícias para alunos', papel: 'Escrevi os textos' };
+    expect(r.salvarProjeto(base(), 'camila', p)).toBeTruthy();
+    for (const k of ['titulo', 'contexto', 'papel', 'link']) expect(() => r.salvarProjeto(base(), 'camila', { ...p, [k]: 'Jornal da USP' })).toThrow(/instituição/);
+    expect(() => r.salvarConhecimentos(base(), 'camila', ['Redação', 'UFMG'])).toThrow();
+    expect(() => r.candidatar(base(), 't1', 'camila', 'pc1', 'Estudo na UFMG')).toThrow(/instituição/);
+    for (const e of base().estudantes) for (const x of e.projetos) expect([x.titulo, x.contexto, x.papel, x.link ?? ''].some(pareceCitarInstituicao)).toBe(false);
   });
   it('não exclui projeto já enviado em candidatura', () => {
     const s = base();

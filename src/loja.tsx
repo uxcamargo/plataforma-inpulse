@@ -4,12 +4,30 @@ import type { Estado, Estudante, Startup } from './dominio/tipos';
 
 const CHAVE = 'in-pulse';
 
-function carregar(): Estado {
+const CHAVE_SESSAO = 'in-pulse-sessao';
+type Sessao = Estado['sessao'];
+
+function lerSalvo(): Estado | null {
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as Estado | null;
     if (salvo?.versao === VERSAO) return salvo;
   } catch { /* dados inválidos: recomeça do exemplo */ }
-  return estadoInicial();
+  return null;
+}
+
+/** Os dados são de todas as abas, mas cada aba mantém a pessoa que entrou nela. */
+function comSessao(s: Estado, sessao: Sessao): Estado {
+  const existe = sessao && (sessao.papel === 'startup' ? s.startups : s.estudantes).some((x) => x.id === sessao.id);
+  return { ...s, sessao: existe ? sessao : null };
+}
+
+function carregar(): Estado {
+  const s = lerSalvo() ?? estadoInicial();
+  try {
+    const daAba = sessionStorage.getItem(CHAVE_SESSAO);
+    if (daAba !== null) return comSessao(s, JSON.parse(daAba) as Sessao);
+  } catch { /* usa a última sessão salva */ }
+  return s;
 }
 
 interface Loja {
@@ -30,12 +48,15 @@ export function Provedor({ children }: { children: ReactNode }) {
   const gravar = useCallback((s: Estado) => {
     atual.current = s;
     setEstado(s);
+    try { sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(s.sessao)); } catch { /* segue sem guardar a sessão da aba */ }
     try { localStorage.setItem(CHAVE, JSON.stringify(s)); } catch { /* sem espaço ou bloqueado: segue só na memória */ }
   }, []);
 
   const agir = useCallback<Loja['agir']>((regra, texto) => {
     try {
-      gravar(regra(atual.current));
+      // Outra aba pode ter mudado os dados: a regra parte sempre do que está salvo.
+      const salvo = lerSalvo();
+      gravar(regra(salvo ? comSessao(salvo, atual.current.sessao) : atual.current));
       if (texto) dizer(texto);
       return true;
     } catch (e) {
@@ -45,6 +66,17 @@ export function Provedor({ children }: { children: ReactNode }) {
   }, [gravar]);
 
   const reiniciar = useCallback(() => { sessionStorage.clear(); gravar(estadoInicial()); dizer('Dados reiniciados.'); }, [gravar]);
+
+  useEffect(() => {
+    const outraAba = (e: StorageEvent) => {
+      const salvo = e.key === CHAVE ? lerSalvo() : null;
+      if (!salvo) return;
+      atual.current = comSessao(salvo, atual.current.sessao);
+      setEstado(atual.current);
+    };
+    window.addEventListener('storage', outraAba);
+    return () => window.removeEventListener('storage', outraAba);
+  }, []);
 
   useEffect(() => {
     if (!mensagem) return;

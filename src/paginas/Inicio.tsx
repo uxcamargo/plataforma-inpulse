@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { AREAS } from '../dominio/catalogo';
 import { acharStartup, filtrar, recebeCandidaturas } from '../dominio/regras';
 import { useLoja } from '../loja';
-import { LinhaTarefa, Numeros, Sinais, Titulo, UsoPortfolio } from '../ui';
+import { LinhaTarefa, Numeros, PorSemana, Sinais, Titulo, UsoPortfolio } from '../ui';
 import { plural } from '../dominio/texto';
 
 export function Inicio() {
@@ -30,7 +30,7 @@ export function Inicio() {
             <Numeros t={primeira} tamanho="cartaz" />
             <div className="cartaz-base">
               <p>{primeira.entrega}</p>
-              <p className="linha-condicoes"><span>{plural(primeira.revisoes, 'revisão', 'revisões')}</span><UsoPortfolio uso={primeira.portfolio} /></p>
+              <p className="linha-condicoes"><PorSemana t={primeira} /><span>{plural(primeira.revisoes, 'revisão', 'revisões')}</span><UsoPortfolio uso={primeira.portfolio} /></p>
               <Sinais t={primeira} />
             </div>
           </div>
