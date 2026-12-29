@@ -11,7 +11,7 @@ const PASSOS: [string, ReactNode, string][] = [
   ['Desenhar e construir', <>Com as decisões tomadas, dirigi a construção no Claude Code. A skill <strong>Impeccable</strong> orientou o design: hierarquia, tipografia, contraste e uso no celular. O protótipo é código de verdade, em React e TypeScript.</>,
     'Os dois lados da jornada funcionam, do cadastro à liberação do contato.'],
   ['Revisar e corrigir', <>Testei a usabilidade com agentes de LLM independentes, em 5 rodadas de 3 agentes, para cobrir o máximo de problemas possível. Cada um percorreu o site sem ver o trabalho dos outros e deu nota pelas dez heurísticas de Nielsen. Entre as rodadas, escolhi o que corrigir. A primeira versão fez 26 de 40 pontos, em uma única avaliação. Na última rodada, as notas foram 32, 33 e 33. Também fiz uma inspeção com as seis personas e conferi as telas em três larguras.</>,
-    'Permissão de portfólio mais clara, prevenção de erros e confirmação antes de ações sem volta.'],
+    'Nome da faculdade barrado em mensagens, projetos e links, confirmação antes de decisões sem volta, rascunhos salvos, busca e recusa em grupo.'],
 ];
 
 const DECISOES: [string, string][] = [
