@@ -2,8 +2,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Titulo } from '../ui';
 
-const CODIGO = 'https://github.com/uxcamargo/plataforma-inpulse';
-
 const PASSOS: [string, ReactNode, string][] = [
   ['Entender o problema', <>Entrevistei seis personas sintéticas, três de cada lado, com dez perguntas para cada uma. As perguntas eram sobre situações que já aconteceram, não sobre a ideia do produto.</>,
     'Os dois lados travam no mesmo ponto: definir a tarefa e o preço.'],
@@ -59,7 +57,7 @@ export function Sobre() {
         <Titulo aba="Sobre o case">Da hipótese ao produto navegável.</Titulo>
         <div>
           <p>A In Pulse é um case de portfólio sobre como eu conduzo um produto: investigar o problema, escrever o PRD, cortar escopo, decidir e entregar, com IA para ir mais rápido.</p>
-          <p className="acoes"><Link className="botao" to="/tarefas">Abrir protótipo</Link><a className="botao secundario" href={CODIGO} target="_blank" rel="noopener noreferrer">Ver código</a></p>
+          <p className="acoes"><Link className="botao" to="/tarefas">Abrir protótipo</Link></p>
         </div>
       </div>
       <dl className="numeros numeros-ficha"><div><dt>Perguntas respondidas antes da primeira tela</dt><dd>36</dd></div><div><dt>Personas sintéticas</dt><dd>6</dd></div><div><dt>Do 1º commit ao site no ar</dt><dd><small>cerca de</small> 2 <small>h</small></dd></div></dl>
@@ -96,8 +94,8 @@ export function Sobre() {
 
       <section className="regras" aria-labelledby="s-trago"><h2 id="s-trago">O que eu levo para um time de produto</h2>
         <dl>{TRAGO.map(([nome, texto]) => <div key={nome}><dt>{nome}</dt><dd>{texto}</dd></div>)}</dl>
-        <p>Se você procura alguém para gerenciar ou liderar um produto, este case mostra como eu penso, decido e entrego. O histórico completo está no código.</p>
-        <p className="acoes"><Link className="botao" to="/tarefas">Abrir protótipo</Link><a className="botao secundario" href={CODIGO} target="_blank" rel="noopener noreferrer">Ver código</a></p></section>
+        <p>Se você procura alguém para gerenciar ou liderar um produto, este case mostra como eu penso, decido e entrego.</p>
+        <p className="acoes"><Link className="botao" to="/tarefas">Abrir protótipo</Link></p></section>
     </div>
   );
 }
