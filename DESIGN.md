@@ -197,7 +197,7 @@ A escala parte de 1rem e cresce por √φ (1,272). Dois passos equivalem à prop
 
 O conteúdo tem até 70rem, com margem lateral total de 2.5rem, ou 2rem no celular. Formulários e perfis usam 43.26rem, que é 70rem dividido por φ. O combinado usa 56rem.
 
-O espaço segue a escala `e1` a `e8`. Seções se separam por `e7`, ou `e6` no celular. Campos se separam por `e5`.
+O espaço segue a escala `e1` a `e8`. Seções se separam por `e7`, ou `e6` no celular. Campos se separam por `e5`. Um botão logo após um texto fica a `e4` dele, salvo quando o bloco define outro espaço.
 
 As divisões seguem a proporção áurea:
 - Abertura, detalhe, criação de tarefa e lista de candidaturas: 1.618 e 1. A lateral fica fixa ao rolar e tem no mínimo 20rem.
@@ -258,6 +258,7 @@ Diretos e firmes, com altura mínima de 3rem.
 - **Style:** fundo branco, borda `fio-forte` de 1.5px, canto de 4px e altura mínima de 3rem. O rótulo fica sempre visível acima.
 - **Focus:** a borda vira tinta e recebe um contorno de tinta de 3px.
 - **Error:** borda vermelha e mensagem em texto abaixo do campo. Um resumo no topo leva a cada erro.
+- **Critérios:** a caixa cresce com o texto, para nada ficar cortado.
 - **Opções:** a área inteira é clicável. A opção marcada fica amarelo-clara com borda de tinta.
 - **Segmentos:** opções unidas em uma moldura. A ativa tem fundo tinta e texto branco.
 
@@ -284,6 +285,9 @@ A permissão aparece sempre com a palavra “portfólio”. No detalhe, na cria�
 
 ### Recados
 Ícone, texto e borda de 1px. O tom informativo é branco, o de alerta é amarelo-claro e o de erro é vermelho-claro.
+
+### Mensagem temporária
+Confirma uma ação por 6 segundos, com fundo tinta e texto branco. No computador, flutua no pé da tela. Abaixo de 48rem, ocupa a largura toda no topo, longe dos botões e campos.
 
 ## Figma
 

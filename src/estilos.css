@@ -97,6 +97,8 @@ button.texto { min-height: 2.75rem; padding: .25rem 0; background: none; border:
 button.texto:hover { text-decoration-color: currentColor; }
 .com-icone { display: inline-flex; align-items: center; gap: .5rem; }
 .acoes { display: flex; flex-wrap: wrap; gap: var(--e3); }
+/* Botão logo após um texto nunca cola nele. O espaço de cada bloco, quando existe, vale mais. */
+p + :where(p:has(> .botao)) { margin-top: var(--e4); }
 
 /* Assinatura: valor, horas e prazo */
 .numeros { display: grid; grid-template-columns: 1.618fr 1fr 1.272fr; font-variant-numeric: tabular-nums lining-nums; }
@@ -246,11 +248,13 @@ form > * + *, .campo + *, .opcoes + * { margin-top: var(--e5); }
 form > h2 { padding-top: var(--e4); border-top: 2px solid var(--tinta); margin-top: var(--e6); }
 .campo label, .opcoes legend, .criterios legend { display: block; font-weight: 650; }
 .dica { font-size: .9rem; color: var(--tinta-suave); margin-bottom: .1rem; }
-.campo input, .campo select, .campo textarea, .criterios input { display: block; width: 100%; min-height: 3rem; margin-top: .4rem; padding: .6rem .8rem; background: var(--branco); border: 1.5px solid var(--fio-forte); border-radius: var(--raio); caret-color: var(--tinta); transition: border-color var(--rapido); }
+.campo input, .campo select, .campo textarea, .criterios textarea { display: block; width: 100%; min-height: 3rem; margin-top: .4rem; padding: .6rem .8rem; background: var(--branco); border: 1.5px solid var(--fio-forte); border-radius: var(--raio); caret-color: var(--tinta); transition: border-color var(--rapido); }
 .campo select { background: var(--branco) var(--seta) no-repeat right .8rem center / 1rem; padding-right: 2.4rem; }
 .campo textarea { resize: vertical; line-height: 1.5; }
-.campo input:hover, .campo select:hover, .campo textarea:hover, .criterios input:hover { border-color: var(--tinta); }
-.campo :is(input, select, textarea):focus-visible, .criterios input:focus-visible { outline: 3px solid var(--tinta); outline-offset: 0; border-color: var(--tinta); }
+/* O critério cresce com o texto, para nada ficar cortado. */
+.criterios textarea { field-sizing: content; resize: none; line-height: 1.5; }
+.campo input:hover, .campo select:hover, .campo textarea:hover, .criterios textarea:hover { border-color: var(--tinta); }
+.campo :is(input, select, textarea):focus-visible, .criterios textarea:focus-visible { outline: 3px solid var(--tinta); outline-offset: 0; border-color: var(--tinta); }
 [aria-invalid='true'] { border-color: var(--vermelho) !important; }
 ::placeholder { color: var(--tinta-dica); opacity: 1; }
 .campo .curto { width: 7rem; }
@@ -273,7 +277,7 @@ form > h2 { padding-top: var(--e4); border-top: 2px solid var(--tinta); margin-t
 .opcoes input, .caixa input { flex: none; width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; }
 .opcoes input:focus-visible, .caixa input:focus-visible { outline: none; }
 .opcoes small { display: block; font-size: .9rem; color: var(--tinta-suave); }
-.criterios input + input { margin-top: var(--e2); }
+.criterios textarea + textarea { margin-top: var(--e2); }
 .junto { display: flex; align-items: flex-end; gap: var(--e3); margin-top: var(--e4); max-width: 30rem; }
 .junto .campo { flex: 1; }
 .junto > * + * { margin-top: 0; }
@@ -451,6 +455,9 @@ main .contato { margin-top: 0; padding: var(--e5); background: var(--branco); bo
   .metades strong { font-size: 1.272rem; }
   .metades > div > span { font-size: .9rem; }
   .painel { padding: var(--e4); }
+  /* No topo, a mensagem não cobre os botões nem os campos. */
+  .mensagem { display: flex; align-items: center; justify-content: center; text-align: center; min-height: calc(4.25rem + 2px); top: 0; bottom: auto; left: 0; width: 100%; max-width: none; padding: calc(.8rem + env(safe-area-inset-top)) 1rem .8rem; border-radius: 0; transform: translateY(-100%); }
+  .mensagem[data-visivel] { transform: none; }
   .passos > li { grid-template-columns: 1fr; }
   .sobre table, .sobre tbody, .sobre tr, .sobre td { display: block; }
   .sobre thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -155,7 +155,7 @@ function Editor({ dono }: { dono: string }) {
           <h2>Entrega</h2>
           <Campo id="entrega" rotulo="O que será entregue" erro={erros.entrega}>{(p) => <textarea {...p} rows={2} maxLength={240} value={c.entrega} onChange={(v) => muda({ entrega: v.target.value })} />}</Campo>
           <fieldset className="criterios"><legend>Estará pronto quando</legend><p className="dica">De 1 a 3 pontos que os dois lados conseguem conferir.</p>
-            {[0, 1, 2].map((i) => <input key={i} id={`criterio-${i}`} aria-label={`Critério ${i + 1}${i ? ', opcional' : ''}`} aria-invalid={i === 0 && erros.criterios ? true : undefined} maxLength={120} value={c.criterios[i] ?? ''} onChange={(v) => { const n = [0, 1, 2].map((j) => c.criterios[j] ?? ''); n[i] = v.target.value; muda({ criterios: n }); }} />)}
+            {[0, 1, 2].map((i) => <textarea key={i} rows={2} id={`criterio-${i}`} aria-label={`Critério ${i + 1}${i ? ', opcional' : ''}`} aria-invalid={i === 0 && erros.criterios ? true : undefined} maxLength={120} value={c.criterios[i] ?? ''} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.preventDefault(); }} onChange={(v) => { const n = [0, 1, 2].map((j) => c.criterios[j] ?? ''); n[i] = v.target.value.replace(/\s*\n\s*/g, ' '); muda({ criterios: n }); }} />)}
             {erros.criterios && <p className="erro">{erros.criterios}</p>}</fieldset>
           <h2>Tempo e valor</h2>
           <div className="trio">
