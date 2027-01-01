@@ -62,7 +62,7 @@ export function Sobre() {
 
       <section aria-labelledby="s-problema"><h2 id="s-problema">O problema e a aposta</h2>
         <p>Startups pequenas deixam tarefas paradas porque não conseguem pagar um especialista nem acompanhar um iniciante. Universitários não conseguem o primeiro trabalho pago porque ainda não têm experiência.</p>
-        <p><strong>A aposta:</strong> se entrega, horas, valor e revisões estiverem definidos desde o início, a startup publica e o estudante se candidata com segurança.</p></section>
+        <p><strong>A aposta:</strong> se entrega, valor, horas e revisões estiverem definidos desde o início, a startup publica e o estudante se candidata com segurança.</p></section>
 
       <section aria-labelledby="s-processo"><h2 id="s-processo">Como eu trabalhei</h2>
         <ol className="passos">{PASSOS.map(([nome, texto, saiu]) => <li key={nome}><h3>{nome}</h3><div><p>{texto}</p><p><strong>O que saiu daqui:</strong> {saiu}</p></div></li>)}</ol></section>

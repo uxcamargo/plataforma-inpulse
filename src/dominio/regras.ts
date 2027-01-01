@@ -39,10 +39,10 @@ export function validarTarefa(c: CamposTarefa): ErrosTarefa {
   if (c.entrega.trim().length < 10) e.entrega = 'Diga o que será entregue e em que formato.';
   const criterios = c.criterios.filter((x) => x.trim());
   if (criterios.length < 1 || criterios.length > 3) e.criterios = 'Escreva de 1 a 3 critérios.';
+  if (!inteiro(c.valor, 1, VALOR_MAXIMO)) e.valor = `Informe um valor sem centavos, de R$ 1 a ${reais(VALOR_MAXIMO)}.`;
   if (!inteiro(c.horas, 2, 40)) e.horas = quebrado(c.horas, 2, 40) ? `Use um número inteiro, como ${Math.ceil(c.horas)}.` : 'Informe de 2 a 40 horas. Acima disso, divida em mais de uma tarefa.';
   if (!inteiro(c.prazoDias, 1, 30)) e.prazoDias = quebrado(c.prazoDias, 1, 30) ? `Use um número inteiro, como ${Math.ceil(c.prazoDias)}.` : 'Informe de 1 a 30 dias.';
   else if (!e.horas && c.horas > c.prazoDias * HORAS_POR_DIA) e.prazoDias = `São ${c.horas} horas em ${plural(c.prazoDias, 'dia', 'dias')}. Dê pelo menos ${plural(Math.ceil(c.horas / HORAS_POR_DIA), 'dia', 'dias')}.`;
-  if (!inteiro(c.valor, 1, VALOR_MAXIMO)) e.valor = `Informe um valor sem centavos, de R$ 1 a ${reais(VALOR_MAXIMO)}.`;
   if (c.pagamento.tipo === 'dias' && !inteiro(c.pagamento.dias, 1, 60)) e.pagamentoDias = quebrado(c.pagamento.dias, 1, 60) ? `Use um número inteiro, como ${Math.ceil(c.pagamento.dias)}.` : 'Informe de 1 a 60 dias.';
   if (!inteiro(c.revisoes, 0, 5)) e.revisoes = quebrado(c.revisoes, 0, 5) ? `Use um número inteiro, como ${Math.ceil(c.revisoes)}.` : 'Informe de 0 a 5 revisões.';
   if (!c.portfolio) e.portfolio = 'Escolha se o estudante pode mostrar este trabalho no portfólio.';

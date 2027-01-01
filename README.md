@@ -6,7 +6,7 @@ Protótipo navegável de uma plataforma em que startups publicam tarefas pequena
 
 ## A ideia
 
-Startups pequenas deixam tarefas paradas, e universitários não conseguem o primeiro trabalho pago. A hipótese é que os dois lados travam no mesmo ponto: definir a tarefa e o preço. Por isso, toda tarefa mostra entrega, horas, prazo, valor, revisões e uso no portfólio antes da candidatura.
+Startups pequenas deixam tarefas paradas, e universitários não conseguem o primeiro trabalho pago. A hipótese é que os dois lados travam no mesmo ponto: definir a tarefa e o preço. Por isso, toda tarefa mostra entrega, valor, horas, prazo, revisões e uso no portfólio antes da candidatura.
 
 ## O que dá para fazer
 

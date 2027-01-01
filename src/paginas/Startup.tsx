@@ -37,7 +37,7 @@ export function MinhasTarefas() {
   return (
     <>
       <div className="titulo-acao"><Titulo aba="Minhas tarefas">Tarefas da {x.nome}</Titulo><Link className="botao" to="/startup/nova">Publicar tarefa</Link></div>
-      {minhas.length === 0 && !rascunho ? <Vazio titulo="O que está parado por aí?"><p>Descreva o problema com as suas palavras. A In Pulse sugere entrega, horas, prazo e valor, e você ajusta.</p><Link className="botao" to="/startup/nova">Descrever problema</Link></Vazio>
+      {minhas.length === 0 && !rascunho ? <Vazio titulo="O que está parado por aí?"><p>Descreva o problema com as suas palavras. A In Pulse sugere entrega, valor, horas e prazo, e você ajusta.</p><Link className="botao" to="/startup/nova">Descrever problema</Link></Vazio>
         : <ul className="lista-tarefas">
           {rascunho && <li className="linha-tarefa"><div className="linha-texto"><h2><Link to="/startup/nova">{rascunho.titulo}</Link></h2><p><strong>{rascunho.situacao}</strong></p><p>Só você vê. <span className="texto-link">Continuar rascunho</span></p></div>{rascunho.campos && <Numeros t={rascunho.campos} />}</li>}
           {minhas.map((t) => (

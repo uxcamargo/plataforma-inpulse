@@ -12,7 +12,7 @@ const ESTUDANTE: Passo[] = [
   ['Confirme o combinado', <>Se for escolhido, você tem 48 horas para confirmar. O contato aparece quando os dois lados confirmam.</>],
 ];
 const STARTUP: Passo[] = [
-  ['Conte o que está parado', <><Link to="/startup/nova">Descreva o problema</Link> com as suas palavras. A In Pulse sugere entrega, horas, prazo e valor.</>],
+  ['Conte o que está parado', <><Link to="/startup/nova">Descreva o problema</Link> com as suas palavras. A In Pulse sugere entrega, valor, horas e prazo.</>],
   ['Revise e publique', <>Ajuste a sugestão antes de publicar. Depois, a tarefa não pode ser editada.</>],
   ['Compare os candidatos', <>Leia a mensagem e o projeto de cada pessoa em <Link to="/startup/tarefas">Minhas tarefas</Link>. Quem você recusar recebe o motivo.</>],
   ['Escolha em até 7 dias', <>A pessoa escolhida recebe o combinado, e os dois têm 48 horas para confirmar.</>],

@@ -124,9 +124,10 @@ export function PerfilEstudante() {
       <section aria-labelledby="projetos"><h2 id="projetos" tabIndex={-1}>Projetos</h2>
         {e.projetos.length === 0 && editando !== 'novo' && <p>Inclua pelo menos um projeto para se candidatar. Pode ser da faculdade, pessoal ou inventado.</p>}
         {e.projetos.map((p) => editando === p.id ? <FormProjeto key={p.id} e={e} projeto={p} fechar={fecharProjeto} />
-          : <div key={p.id} className="painel"><VerProjeto p={p} />{projetoEmUso(estado, p.id) ? <p className="nota">Este projeto faz parte de uma candidatura e não pode ser excluído.</p>
-              : <ConfirmarAcao rotulo={`Excluir ${p.titulo}`} pergunta={`Excluir “${p.titulo}”? Não é possível desfazer.`} confirmar="Excluir projeto" agir={() => { if (agir((s) => excluirProjeto(s, e.id, p.id), 'Projeto excluído.')) { guardarRascunho(chaveProjeto(e.id, p.id), null); focarEm('projetos'); } }} />}
-            <button type="button" id={`editar-${p.id}`} className="texto" onClick={() => abrirProjeto(p.id)}>{comecado(p.id) ? 'Continuar editando' : 'Editar'} {p.titulo}</button></div>)}
+          : <div key={p.id} className="painel"><VerProjeto p={p} />
+            <button type="button" id={`editar-${p.id}`} className="texto" onClick={() => abrirProjeto(p.id)}>{comecado(p.id) ? 'Continuar editando' : 'Editar'} {p.titulo}</button>
+            {projetoEmUso(estado, p.id) ? <p className="nota">Este projeto faz parte de uma candidatura e não pode ser excluído.</p>
+              : <ConfirmarAcao rotulo={`Excluir ${p.titulo}`} pergunta={`Excluir “${p.titulo}”? Não é possível desfazer.`} confirmar="Excluir projeto" agir={() => { if (agir((s) => excluirProjeto(s, e.id, p.id), 'Projeto excluído.')) { guardarRascunho(chaveProjeto(e.id, p.id), null); focarEm('projetos'); } }} />}</div>)}
         {destino && e.projetos.length > 0 && editando !== 'novo' && <p className="proximo"><Link id="continuar-candidatura" className="botao" to={destino}>Continuar a candidatura</Link></p>}
         {editando === 'novo' ? <FormProjeto e={e} fechar={fecharProjeto} />
           : <button type="button" id="incluir-projeto" className="botao secundario" onClick={() => abrirProjeto('novo')}><Plus aria-hidden size={18} />{comecado() ? 'Continuar projeto começado' : 'Incluir projeto'}</button>}

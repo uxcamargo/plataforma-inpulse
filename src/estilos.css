@@ -162,7 +162,7 @@ h1, h2, h3, .prosa, blockquote, .projeto dd { overflow-wrap: anywhere; }
 .linha-tarefa[data-fechada] .numeros dd { color: var(--tinta-suave); }
 .linha-texto { flex: 1; min-width: 0; }
 .linha-texto > * + * { margin-top: .4rem; }
-.linha-tarefa h2, .linha-tarefa h3 { font-size: 1.272rem; font-stretch: 104%; }
+.linha-tarefa h2, .linha-tarefa h3 { font-size: 1.272rem; font-stretch: 104%; letter-spacing: -.012em; }
 .linha-tarefa h2 a, .linha-tarefa h3 a, .cartaz h3 a { text-decoration: none; }
 /* O link do título cobre a tarefa inteira. */
 .linha-tarefa h2 a::after, .linha-tarefa h3 a::after, .cartaz h3 a::after { content: ''; position: absolute; inset: 0; }
@@ -244,8 +244,10 @@ details > * + * { margin-top: var(--e3); }
 .link-ficticio { color: var(--tinta-suave); overflow-wrap: anywhere; }
 
 /* Formulários */
-form > * + *, .campo + *, .opcoes + * { margin-top: var(--e5); }
-form > h2 { padding-top: var(--e4); border-top: 2px solid var(--tinta); margin-top: var(--e6); }
+form > * + *, .parte-corpo > * + *, .campo + *, .opcoes + * { margin-top: var(--e5); }
+.parte { padding-top: var(--e4); border-top: 2px solid var(--tinta); margin-top: var(--e6); }
+.progresso + form > .parte:first-child { padding-top: 0; border-top: 0; margin-top: 0; }
+.parte-corpo { margin-top: var(--e5); }
 .campo label, .opcoes legend, .criterios legend { display: block; font-weight: 650; }
 .dica { font-size: .9rem; color: var(--tinta-suave); margin-bottom: .1rem; }
 .campo input, .campo select, .campo textarea, .criterios textarea { display: block; width: 100%; min-height: 3rem; margin-top: .4rem; padding: .6rem .8rem; background: var(--branco); border: 1.5px solid var(--fio-forte); border-radius: var(--raio); caret-color: var(--tinta); transition: border-color var(--rapido); }
@@ -455,6 +457,19 @@ main .contato { margin-top: 0; padding: var(--e5); background: var(--branco); bo
   .metades strong { font-size: 1.272rem; }
   .metades > div > span { font-size: .9rem; }
   .painel { padding: var(--e4); }
+  /* Partes do formulário que abrem e fecham. O botão do título cobre a faixa inteira. */
+  .progresso { margin-bottom: 0; }
+  .parte, .progresso + form > .parte { margin-top: 0; padding-top: 0; border-top: 0; border-bottom: 2px solid var(--tinta); }
+  .parte-topo { position: relative; padding-block: var(--e4); }
+  .parte-topo button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+  .parte-topo button::before { content: ''; position: absolute; inset: 0; }
+  .parte-topo button::after { content: ''; flex: none; width: 1.25rem; height: 1.25rem; background: var(--seta) center / contain no-repeat; transition: transform var(--estado) var(--saida); }
+  .parte-topo button[aria-expanded='true']::after { transform: rotate(180deg); }
+  .parte-topo button:focus-visible { outline: none; }
+  .parte-topo button:focus-visible::before { outline: 3px solid var(--tinta); outline-offset: -3px; }
+  .parte-topo p { display: -webkit-box; overflow: hidden; margin-top: var(--e1); padding-right: var(--e6); color: var(--tinta-suave); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .parte-topo p[data-falta] { color: var(--vermelho); font-weight: 600; }
+  .parte-corpo { margin-top: 0; padding-bottom: var(--e5); }
   /* No topo, a mensagem não cobre os botões nem os campos. */
   .mensagem { display: flex; align-items: center; justify-content: center; text-align: center; min-height: calc(4.25rem + 2px); top: 0; bottom: auto; left: 0; width: 100%; max-width: none; padding: calc(.8rem + env(safe-area-inset-top)) 1rem .8rem; border-radius: 0; transform: translateY(-100%); }
   .mensagem[data-visivel] { transform: none; }
@@ -470,7 +485,7 @@ main .contato { margin-top: 0; padding: var(--e5); background: var(--branco); bo
   .nao-encontrada { grid-template-columns: 1.618fr 1fr; gap: var(--e5); align-items: start; }
   .nao-encontrada-numero { order: 0; font-size: var(--t5); }
 }
-@media (max-width: 30rem) { .par { grid-template-columns: 1fr; } .trio { grid-template-columns: 1fr 1fr; } .trio > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 30rem) { .par { grid-template-columns: 1fr; } .trio { grid-template-columns: 1fr 1fr; } .trio > :first-child { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0s !important; }
   .botao:active, .demo button:active { transform: none; }

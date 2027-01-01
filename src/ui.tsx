@@ -205,7 +205,7 @@ export function useErros(validar: () => Erros) {
   };
 }
 
-export function ResumoErros({ erros, vez }: { erros: Erros; vez: number }) {
+export function ResumoErros({ erros, vez, ir = (id) => document.getElementById(id)?.focus() }: { erros: Erros; vez: number; ir?: (id: string) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => { if (vez) { caixa.current?.focus({ preventScroll: true }); caixa.current?.scrollIntoView({ block: 'center' }); } }, [vez]);
   const lista = Object.entries(erros);
@@ -214,7 +214,7 @@ export function ResumoErros({ erros, vez }: { erros: Erros; vez: number }) {
     <div ref={caixa} tabIndex={-1} className="recado recado-erro" role="group" aria-label="Campos para corrigir">
       <AlertTriangle aria-hidden size={20} />
       <div><strong>{lista.length === 1 ? 'Falta corrigir 1 campo' : `Falta corrigir ${lista.length} campos`}</strong>
-        <ul>{lista.map(([id, texto]) => <li key={id}><button type="button" className="texto" onClick={() => document.getElementById(id)?.focus()}>{texto}</button></li>)}</ul></div>
+        <ul>{lista.map(([id, texto]) => <li key={id}><button type="button" className="texto" onClick={() => ir(id)}>{texto}</button></li>)}</ul></div>
     </div>
   );
 }

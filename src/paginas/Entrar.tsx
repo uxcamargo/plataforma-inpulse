@@ -46,6 +46,8 @@ export function Entrar() {
 }
 
 type DadosEstudante = Pick<Estudante, 'nome' | 'sobrenome' | 'area' | 'email' | 'telefone'>;
+/** No cadastro, a área começa sem escolha. */
+type EscritoEstudante = Omit<DadosEstudante, 'area'> & { area: Area | '' };
 type DadosStartup = Omit<Startup, 'id' | 'persona'>;
 
 /** O que foi digitado sobrevive a sair da página, no cadastro e na edição do perfil. */
@@ -61,25 +63,26 @@ function useDados<T extends object>(chave: string, vazio: T, inicial?: T) {
 }
 
 export function FormEstudante({ id, inicial, enviar, botao }: { id?: string; inicial?: DadosEstudante; enviar: (d: DadosEstudante) => void; botao: string }) {
-  const { d, setD, salvou, pendente } = useDados<DadosEstudante>(id ? `perfil:${id}` : 'cadastro-estudante', { nome: '', sobrenome: '', area: 'marketing', email: '', telefone: '' }, inicial);
+  const { d, setD, salvou, pendente } = useDados<EscritoEstudante>(id ? `perfil:${id}` : 'cadastro-estudante', { nome: '', sobrenome: '', area: '', email: '', telefone: '' }, inicial);
   const muda = (k: keyof DadosEstudante) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const { erros, vez, tentar } = useErros(() => {
     const e: Record<string, string> = {};
     if (!d.nome.trim()) e.nome = 'Informe seu nome.';
     if (!d.sobrenome.trim()) e.sobrenome = 'Informe seu sobrenome.';
+    if (!d.area) e['area-estudo'] = 'Escolha o que você estuda.';
     if (!emailValido(d.email)) e.email = 'Informe um e-mail completo, como nome@email.com.';
     else if (emailInstitucional(d.email)) e.email = 'Use um e-mail pessoal. O da faculdade revelaria sua instituição para a startup.';
     if (!telefoneValido(d.telefone)) e.telefone = ERRO_TELEFONE;
     return e;
   });
   return (
-    <form noValidate onSubmit={(ev) => { ev.preventDefault(); if (tentar()) { const limpo = { ...d, nome: d.nome.trim(), sobrenome: d.sobrenome.trim(), email: d.email.trim(), telefone: d.telefone.trim() }; salvou(limpo); enviar(limpo); } }}>
+    <form noValidate onSubmit={(ev) => { ev.preventDefault(); if (tentar() && d.area) { const limpo = { ...d, area: d.area, nome: d.nome.trim(), sobrenome: d.sobrenome.trim(), email: d.email.trim(), telefone: d.telefone.trim() }; salvou(limpo); enviar(limpo); } }}>
       <ResumoErros erros={erros} vez={vez} />
       <div className="par">
         <Campo id="nome" rotulo="Nome" erro={erros.nome}>{(p) => <input {...p} autoComplete="given-name" value={d.nome} onChange={muda('nome')} />}</Campo>
         <Campo id="sobrenome" rotulo="Sobrenome" erro={erros.sobrenome}>{(p) => <input {...p} autoComplete="family-name" value={d.sobrenome} onChange={muda('sobrenome')} />}</Campo>
       </div>
-      <Opcoes legenda="O que você estuda" nome="area-estudo" opcoes={Object.entries(AREAS) as [Area, string][]} valor={d.area} mudar={(area) => setD({ ...d, area })} />
+      <Opcoes legenda="O que você estuda" nome="area-estudo" opcoes={Object.entries(AREAS) as [Area, string][]} valor={d.area || undefined} erro={erros['area-estudo']} mudar={(area) => setD({ ...d, area })} />
       <Campo id="email" rotulo="E-mail pessoal" dica="A startup só vê depois que os dois confirmarem o combinado." erro={erros.email}>{(p) => <input {...p} type="email" autoComplete="email" value={d.email} onChange={muda('email')} />}</Campo>
       <div role="status">{talvezInstitucional(d.email) && <Recado tom="alerta">Este e-mail é da sua instituição de ensino? Se for, use um pessoal, para a startup não saber onde você estuda.</Recado>}</div>
       <Campo id="telefone" rotulo="Telefone (opcional)" erro={erros.telefone}>{(p) => <input {...p} type="tel" autoComplete="tel" value={d.telefone} onChange={muda('telefone')} />}</Campo>

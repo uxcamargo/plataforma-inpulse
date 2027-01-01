@@ -28,6 +28,8 @@ function Cabecalho() {
     ? [['/startup/tarefas', 'Minhas tarefas'], ['/startup/nova', 'Publicar tarefa'], ['/tarefas', 'Ver tarefas'], ['/startup/perfil', startup.nome], AJUDA]
     : estudante ? [['/tarefas', 'Tarefas'], ['/candidaturas', 'Candidaturas'], ['/perfil', `Perfil de ${estudante.nome}`], AJUDA]
       : [['/tarefas', 'Tarefas'], ['/startup/nova', 'Publicar tarefa'], AJUDA, ['/entrar', 'Entrar']];
+  // O combinado faz parte das tarefas da startup e das candidaturas do estudante.
+  const secao = pathname.startsWith('/combinado/') ? (startup ? '/startup/tarefas' : '/candidaturas') : null;
   return (
     <header className="cabecalho">
       <div className="largura">
@@ -36,7 +38,7 @@ function Cabecalho() {
           {aberto ? <X aria-hidden size={21} /> : <Menu aria-hidden size={21} />}Menu
         </button>
         <nav id="menu" aria-label="Principal" data-aberto={aberto || undefined}>
-          {links.map(([para, texto]) => <NavLink key={para} to={para}>{texto}</NavLink>)}
+          {links.map(([para, texto]) => (para === secao ? <Link key={para} to={para} className="active" aria-current="true">{texto}</Link> : <NavLink key={para} to={para}>{texto}</NavLink>))}
         </nav>
         {estado.sessao && (
           <NavLink to="/avisos" className="sino" aria-label={novos ? `Avisos, ${novos} não lidos` : 'Avisos'}>

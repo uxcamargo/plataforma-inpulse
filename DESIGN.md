@@ -286,6 +286,9 @@ A permissão aparece sempre com a palavra “portfólio”. No detalhe, na cria�
 ### Recados
 Ícone, texto e borda de 1px. O tom informativo é branco, o de alerta é amarelo-claro e o de erro é vermelho-claro.
 
+### Formulário em partes
+O formulário de publicação se divide em partes com título. No computador, todas ficam abertas. Abaixo de 48rem, cada parte pronta começa fechada e mostra um resumo, e a que falta preencher começa aberta. Um erro sempre abre a parte onde está o campo. Valor, horas e prazo seguem a mesma ordem da ficha.
+
 ### Mensagem temporária
 Confirma uma ação por 6 segundos, com fundo tinta e texto branco. No computador, flutua no pé da tela. Abaixo de 48rem, ocupa a largura toda no topo, longe dos botões e campos.
 
@@ -298,12 +301,12 @@ O arquivo "In Pulse: design system e telas" reproduz o produto em três páginas
 - **Telas:** são 54 de computador e 58 de celular. O código começa por `V` (visitante), `E` (estudante) ou `S` (startup).
 - **Protótipo:** os dois inícios são `V01 Início` e `S01 Minhas tarefas`.
 
-Os 35 componentes:
+Os 36 componentes:
 
 | Grupo | Componentes |
 |---|---|
 | Navegação | Marca, Cabeçalho, Item de menu, Botão do menu, Sino, Voltar, Rodapé |
-| Ações | Botão, Botão de texto, Abrir detalhes |
+| Ações | Botão, Botão de texto, Abrir detalhes, Parte do formulário |
 | Formulário | Campo, Entrada, Opção, Marcador, Segmento, Parte do progresso |
 | Tarefa | Números, Tarefa em destaque, Linha de tarefa, Linha da startup, Campo da ficha, Uso no portfólio, Quem publica |
 | Pessoas e combinado | Pessoa, Selo, Etiqueta, Situação, Metade do combinado |
