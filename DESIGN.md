@@ -4,14 +4,18 @@ description: Tarefas pequenas lidas como uma ficha de trabalho, com valor, horas
 colors:
   amarelo: "#ffc914"
   amarelo-fundo: "#fff4cc"
+  amarelo-toque: "#ffeaa0"
+  amarelo-borda: "#a07800"
   tinta: "#0d2b2e"
   tinta-suave: "#43605f"
+  tinta-dica: "#5b7574"
   papel: "#edf3f2"
   branco: "#ffffff"
   fio: "#bccccb"
   fio-forte: "#6f8a89"
   verde: "#0e6a42"
   vermelho: "#b0261c"
+  vermelho-escuro: "#8c1c14"
   vermelho-fundo: "#fbe6e3"
 typography:
   display:
@@ -92,6 +96,9 @@ components:
     textColor: "{colors.branco}"
     rounded: "{rounded.raio}"
     padding: "0.6rem 1.25rem"
+  button-danger-hover:
+    backgroundColor: "{colors.vermelho-escuro}"
+    textColor: "{colors.branco}"
   numeros-ficha:
     backgroundColor: "{colors.amarelo}"
     textColor: "{colors.tinta}"
@@ -143,10 +150,13 @@ Petróleo e branco sustentam a leitura, e o amarelo chama a atenção.
 ### Primary
 - **Amarelo Vivo** (`amarelo`): fundo dos números em destaque, botão principal, metade confirmada e seleção de texto.
 - **Amarelo Claro** (`amarelo-fundo`): linha sob o cursor, opção marcada, aviso novo e recado de alerta.
+- **Amarelo de Toque** (`amarelo-toque`): linha enquanto é pressionada.
+- **Amarelo de Borda** (`amarelo-borda`): borda do recado de alerta.
 
 ### Neutral
 - **Tinta Petróleo** (`tinta`): texto, bordas de 2px, foco e segmento ativo.
 - **Tinta Suave** (`tinta-suave`): texto de apoio, dicas e itens inativos.
+- **Tinta de Dica** (`tinta-dica`): exemplo dentro de um campo vazio.
 - **Papel** (`papel`): fundo da página.
 - **Branco** (`branco`): cabeçalho, linhas, fichas e campos.
 - **Fio** (`fio`): divisão interna leve, só decorativa.
@@ -155,6 +165,7 @@ Petróleo e branco sustentam a leitura, e o amarelo chama a atenção.
 ### Estado
 - **Verde** (`verde`): matrícula verificada e resultado resolvido.
 - **Vermelho** (`vermelho`) e **Vermelho Claro** (`vermelho-fundo`): erro. O vermelho também marca ações destrutivas.
+- **Vermelho Escuro** (`vermelho-escuro`): botão de perigo sob o cursor.
 
 ### Named Rules
 **The Amarelo Único Rule.** O amarelo é o único destaque vivo. Texto sobre ele usa sempre a tinta petróleo.
@@ -230,7 +241,7 @@ Diretos e firmes, com altura mínima de 3rem.
 - **Primary:** fundo amarelo, texto e borda em tinta, peso 750.
 - **Hover / Focus:** no cursor, inverte para fundo tinta e texto branco em 130ms. Ao pressionar, reduz para 98%. O foco é um contorno de tinta de 3px, afastado 3px.
 - **Secondary:** fundo transparente e borda de tinta. No cursor, o fundo fica branco.
-- **Danger:** fundo vermelho e texto branco. Só para ações difíceis de desfazer.
+- **Danger:** fundo vermelho e texto branco. Só para ações difíceis de desfazer. No cursor, o fundo passa a `vermelho-escuro`.
 - **Texto:** sublinhado, peso 600 e altura mínima de 2.75rem, para ações menores.
 
 ### Chips
@@ -273,6 +284,29 @@ A permissão aparece sempre com a palavra “portfólio”. No detalhe, na cria�
 
 ### Recados
 Ícone, texto e borda de 1px. O tom informativo é branco, o de alerta é amarelo-claro e o de erro é vermelho-claro.
+
+## Figma
+
+O arquivo "In Pulse: design system e telas" reproduz o produto em três páginas: `Design system`, `Telas: computador` (1440px) e `Telas: celular` (390px). A barra de demonstração e a página "Sobre o case" ficam fora.
+
+- **Variáveis:** cores, espaços e canto têm os mesmos nomes do código. Mudar uma variável muda todas as telas.
+- **Estilos de texto:** organizados por uso, como `Página/Título no computador`, `Texto/Normal` e `Números/Valor`.
+- **Telas:** são 54 de computador e 58 de celular. O código começa por `V` (visitante), `E` (estudante) ou `S` (startup).
+- **Protótipo:** os dois inícios são `V01 Início` e `S01 Minhas tarefas`.
+
+Os 35 componentes:
+
+| Grupo | Componentes |
+|---|---|
+| Navegação | Marca, Cabeçalho, Item de menu, Botão do menu, Sino, Voltar, Rodapé |
+| Ações | Botão, Botão de texto, Abrir detalhes |
+| Formulário | Campo, Entrada, Opção, Marcador, Segmento, Parte do progresso |
+| Tarefa | Números, Tarefa em destaque, Linha de tarefa, Linha da startup, Campo da ficha, Uso no portfólio, Quem publica |
+| Pessoas e combinado | Pessoa, Selo, Etiqueta, Situação, Metade do combinado |
+| Mensagens | Recado, Mensagem, Aviso, Vazio |
+| Conteúdo | Título da página, Regra, Passo |
+
+O código é a referência. Ao mudar um valor em `src/estilos.css`, mude também a variável de mesmo nome no Figma.
 
 ## Do's and Don'ts
 
